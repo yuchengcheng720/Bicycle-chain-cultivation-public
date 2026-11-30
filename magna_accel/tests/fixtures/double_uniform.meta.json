@@ -1,0 +1,12 @@
+{
+ "tag": "double_uniform",
+ "check": "double",
+ "noise": "uniform",
+ "style": "unitary",
+ "p": 0.001,
+ "num_qubits": 15,
+ "num_detectors": 20,
+ "num_observables": 1,
+ "S_md5": "ebc771d8f74562912abda3aaee9348c4",
+ "T_md5": "0ebadf82368f13d4b810987cd908681e"
+}

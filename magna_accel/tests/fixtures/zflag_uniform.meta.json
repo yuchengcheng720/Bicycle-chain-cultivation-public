@@ -1,0 +1,12 @@
+{
+ "tag": "zflag_uniform",
+ "check": "zflag",
+ "noise": "uniform",
+ "style": "unitary",
+ "p": 0.001,
+ "num_qubits": 17,
+ "num_detectors": 22,
+ "num_observables": 1,
+ "S_md5": "e71886352620f1ea62a0c33749526052",
+ "T_md5": "b2767ce601cc7c8ea5ae1a2263ab97e2"
+}
