@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+
+# Local environments
+.venv/
+
+# Output of local reproduction runs
+runs/
+figures/out/
+overhead_comparison/out/
+verification/circuit_figures/out/
+verification/circuit_level/*_rerun/
+switching/results/
+steane_code_cultivation/results/
+route2production_gpu/_build/
+route2production_gpu/sampler/_build/
+verification/circuit_level/w3_hooks/out/trace_pipe.json
