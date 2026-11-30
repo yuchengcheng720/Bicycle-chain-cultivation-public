@@ -1,0 +1,23 @@
+{
+  "params": {
+    "p": 0.001,
+    "p_init": 3.356e-07,
+    "l": 5,
+    "rounds": 7,
+    "min_layer": 3,
+    "check": "catm3z",
+    "noise": "uniform"
+  },
+  "seed": 20261025,
+  "n_accepted": 8000,
+  "n_raw": 200000,
+  "acceptance": 0.04,
+  "num_detectors": 1103,
+  "num_observables": 20,
+  "dem_lprime_sha256": "292117487ccd69a6199e19783e1c4f3140abc61e380554247be860ee703b01ec",
+  "t_bundle_s": 5.825019359588623,
+  "t_sample_s": 2.7582759857177734,
+  "out_name": "data_head",
+  "sampler_seeded": true,
+  "note": "stim samples directly from the L-prime DEM and keeps shots with layer <=3 all zero; used only for timing and reconciliation; this copy seeds the sampler (the archived version did not); see the script header"
+}

@@ -1,0 +1,25 @@
+# GPU toolchain pins of the route2production_gpu package.
+# CPython 3.13 (the vendored wheels are cp313); CUDA toolkit with nvcc 12.6 (the native
+# extensions are compiled for sm_80 SASS only, i.e. compute capability 8.x devices; the
+# codegen flag is passed explicitly, TORCH_CUDA_ARCH_LIST is never read).
+#
+# The campaign environment carried torch 2.10.0+cu126 with triton 3.8.0 (the build
+# fingerprint in data/route2/compliance/identity_*.json). The scipy pin follows the CPU
+# stack. torch declares
+# triton==3.6.0 on Linux, so pip cannot resolve both pins in one pass; install
+# on top of the CPU stack (requirements/cpu.txt + vendored wheels, see the
+# repository README) in three steps, with the triton override LAST (installing this file re-resolves
+# torch's dependencies and would put triton 3.6.0 back):
+#
+#   pip install torch==2.10.0+cu126 --extra-index-url https://download.pytorch.org/whl/cu126
+#   pip install -r route2production_gpu/requirements/gpu.txt
+#   pip install --no-deps -r route2production_gpu/requirements/gpu-triton.txt
+#
+# (torch pulls its own nvidia-*-cu12 runtime wheels; the triton override is the
+# only --no-deps step. Afterwards `pip check` reports the torch/triton pin
+# mismatch; that is expected.)
+torch==2.10.0+cu126
+scipy==1.18.1
+clifft==0.10.1
+ninja==1.13.2
+numpy==2.5.3

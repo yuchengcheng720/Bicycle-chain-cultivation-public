@@ -1,0 +1,6 @@
+# Override pin: the campaign environment carried triton 3.8.0 while torch
+# 2.10.0+cu126 declares triton==3.6.0 on Linux. Install this file with
+# --no-deps as the LAST step, after torch and gpu.txt (see gpu.txt):
+#
+#   pip install --no-deps -r route2production_gpu/requirements/gpu-triton.txt
+triton==3.8.0
