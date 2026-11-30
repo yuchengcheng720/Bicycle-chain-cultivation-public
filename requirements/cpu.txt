@@ -1,0 +1,18 @@
+# CPU reproduction stack — Linux x86-64, CPython 3.13.
+# Versions are pinned to what the release was tested with. After these, install the three
+# vendored wheels (see vendor/README.md):
+#   python -m pip install --no-deps \
+#     vendor/ldpc/wheels/ldpc-2.4.1+bc.osdcs1-cp313-cp313-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl \
+#     vendor/relay_bp_bc/wheels/relay_bp_bc-0.2.2+bc.fast1-cp313-cp313-manylinux_2_28_x86_64.whl \
+#     vendor/magna/wheels/magna_quantum-0.1.0+bc.selmany1-cp313-cp313-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
+numpy==2.5.3
+scipy==1.18.1
+stim==1.16.0
+clifft==0.10.1
+pytest==9.2.0
+matplotlib==3.11.2
+pymatching==2.4.0
+sinter==1.16.0
+networkx==3.7
+tqdm==4.70.1
+pymupdf==2.1

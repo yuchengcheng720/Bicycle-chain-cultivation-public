@@ -1,0 +1,128 @@
+diff --git a/core/magna/native/bindings/bindings.cpp b/core/magna/native/bindings/bindings.cpp
+index a362f59..bc03853 100644
+--- a/core/magna/native/bindings/bindings.cpp
++++ b/core/magna/native/bindings/bindings.cpp
+@@ -77,6 +77,7 @@ PyMethodDef methods[] = {{"literal_program_layout", literal_program_layout, METH
+         {"file_batch_summary", file_batch_summary, METH_O, "Export aggregate statistics and requested records."},
+         {"file_batch_efficiency", file_batch_efficiency, METH_O, "Export progress diagnostics."},
+         {"sample_file_execution", sample_file_execution, METH_VARARGS, "Draw one complete native causal history."},
++        {"sample_selected_many", sample_selected_many, METH_VARARGS, "magna-perf patch: batch exact draws by global action indices."},
+         {"make_ideal_target", make_ideal_target, METH_VARARGS, "Own a validated inverse-preparation target."},
+         {"validate_terminal_recovery", validate_terminal_recovery, METH_O, "Validate noiseless terminal recovery."},
+         {"parse_file", parse_file, METH_VARARGS, "Parse and own a source-located circuit and static control graph."},
+diff --git a/core/magna/native/bindings/file_execution_bindings.hpp b/core/magna/native/bindings/file_execution_bindings.hpp
+index 2ef00fc..61847e3 100644
+--- a/core/magna/native/bindings/file_execution_bindings.hpp
++++ b/core/magna/native/bindings/file_execution_bindings.hpp
+@@ -308,6 +308,7 @@ PyObject* sample_file_execution(PyObject*, PyObject* args) {
+         return output_history(result);
+     } catch(...) { return execution_error(); }
+ }
++#include "sample_selected_many.hpp"
+ FileBatch* file_batch_handle(PyObject* cap) {
+     return static_cast<FileBatch*>(PyCapsule_GetPointer(cap, "magic-file-batch-v1"));
+ }
+diff --git a/core/magna/native/bindings/sample_selected_many.hpp b/core/magna/native/bindings/sample_selected_many.hpp
+new file mode 100644
+index 0000000..7ca3928
+--- /dev/null
++++ b/core/magna/native/bindings/sample_selected_many.hpp
+@@ -0,0 +1,46 @@
++// magna-perf-2026-10-19 补丁：按全局动作下标批量精确判定（不改原有任何路径）。
++// sample_selected_many(handle, rng, idx: bytes[int64, count*width], width) -> bytes[float64, count*2]
++// 第 j 个组合 = idx[j*width : (j+1)*width] 中 >=0 的全局动作下标（= noise.offsets[类别] + 替代项序号，
++// 与 enumerate_errors / 原生抽样所用的 noise_actions 同一张表）；返回 (acceptance, error) 两个 double，
++// 与 sample_file_execution(...)['statistics'] 的 acceptance / error 逐位相同（同一 contribution()）。
++PyObject* sample_selected_many(PyObject*, PyObject* args) {
++    try {
++        PyObject *cap, *rng;
++        Py_buffer buf;
++        Py_ssize_t width;
++        if(!PyArg_ParseTuple(args, "OOy*n", &cap, &rng, &buf, &width)) return nullptr;
++        struct Release {
++            Py_buffer* b;
++            ~Release() { PyBuffer_Release(b); }
++        } release{&buf};
++        auto* owner = execution_handle(cap);
++        if(!owner) return nullptr;
++        if(width <= 0 || buf.len % Py_ssize_t(sizeof(int64_t) * width))
++            throw std::invalid_argument("selected index buffer shape");
++        size_t count = size_t(buf.len) / (sizeof(int64_t) * size_t(width));
++        const int64_t* idx = static_cast<const int64_t*>(buf.buf);
++        auto hooks = execution_hooks(*owner, rng);
++        CompiledExperiment::ExclusiveUse use(*owner->run);
++        auto& run = *owner->run;
++        size_t nactions = run.noise.actions.size();
++        for(size_t j = 0; j < count * size_t(width); j++)
++            if(idx[j] >= int64_t(nactions)) throw std::invalid_argument("selected action index out of range");
++        Object out(PyBytes_FromStringAndSize(nullptr, Py_ssize_t(count * 2 * sizeof(double))));
++        double* values = reinterpret_cast<double*>(PyBytes_AS_STRING(out.p));
++        native_work([&]() {
++            SignalCheck signals;
++            for(size_t j = 0; j < count; j++) {
++                FileNoiseDraw selected;
++                for(Py_ssize_t k = 0; k < width; k++)
++                    if(idx[j * size_t(width) + size_t(k)] >= 0) selected.selected.push_back(idx[j * size_t(width) + size_t(k)]);
++                auto result = run.sample(hooks, noise_actions(run.noise, selected));
++                auto c = result.contribution();
++                values[2 * j] = c.values.size() > 0 && c.values[0].ordinary ? *c.values[0].ordinary : NAN;
++                values[2 * j + 1] = c.values.size() > 1 && c.values[1].ordinary ? *c.values[1].ordinary : NAN;
++                signals();
++            }
++            return 0;
++        });
++        return Py_NewRef(out.p);
++    } catch(...) { return execution_error(); }
++}
+diff --git a/core/magna/native/compile/plan.hpp b/core/magna/native/compile/plan.hpp
+index 9642541..b77a7a0 100644
+--- a/core/magna/native/compile/plan.hpp
++++ b/core/magna/native/compile/plan.hpp
+@@ -1,5 +1,6 @@
+ // Compiled assignment data and original-location ordered Pauli transport.
+ #pragma once
++#include <optional>
+ #include "../foundation/stabilizer.hpp"
+ namespace magic_native {
+ struct Frame {
+diff --git a/pyproject.toml b/pyproject.toml
+index fd16419..c749a49 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
+ 
+ [project]
+ name = "magna-quantum"
+-version = "0.1.0"
++version = "0.1.0+bc.selmany1"
+ description = "magna: Magic-state-factory Assessment via Global Network Algebra"
+ readme = "docs/software/index.md"
+ license = "MPL-2.0"
+diff --git a/setup.py b/setup.py
+index 2e47f09..9a6d0b9 100644
+--- a/setup.py
++++ b/setup.py
+@@ -1,4 +1,5 @@
+ """C++17 extension configuration for PEP 517 builds."""
++import os
+ import sys
+ from pathlib import Path
+ 
+@@ -6,11 +7,15 @@ from setuptools import Extension, setup
+ 
+ 
+ native_dir = Path("core/magna/native")
+-flags = ["/std:c++17", "/O2"] if sys.platform == "win32" else ["-std=c++17", "-O3", "-DNDEBUG"]
++flags = ["/std:c++17", "/O2"] if sys.platform == "win32" else ["-std=c++17", "-O3", "-DNDEBUG", "-include", "optional", "-include", "limits", "-include", "cstdint", "-include", "algorithm", "-include", "cstring"]
++# bc_cultivation patch: extra optimisation flags (e.g. "-flto=auto -fno-semantic-interposition") for both
++# compile and link, from the environment; empty = upstream flags only.
++extra = os.environ.get("MAGNA_BC_EXTRA_FLAGS", "").split()
+ setup(ext_modules=[Extension(
+     "magna._native",
+     sources=[str(path) for path in sorted(native_dir.rglob("*.cpp"))],
+     depends=[str(path) for path in sorted(native_dir.rglob("*.hpp"))],
+     language="c++",
+-    extra_compile_args=flags,
++    extra_compile_args=flags + extra,
++    extra_link_args=extra,
+ )])

@@ -1,0 +1,1188 @@
+diff --git a/core/magna/native/bindings/bc_capture.hpp b/core/magna/native/bindings/bc_capture.hpp
+new file mode 100644
+index 0000000..f8423c4
+--- /dev/null
++++ b/core/magna/native/bindings/bc_capture.hpp
+@@ -0,0 +1,848 @@
++// bc.selmany2 patch: S1 snapshot capture, native replay and static query
++// schedule export (QUERY_EXPORT_SPEC.md). Capture records the per-shot
++// randomness of the native causal draw; replay re-enters the same code path
++// with those values supplied, so a replayed shot must match sample() bit for
++// bit. The default sample_file_execution path is untouched.
++// (<mutex> and every conversion helper reach this header through module.hpp's
++// include chain; this file is included inside its anonymous namespace.)
++// ---- snapshot serialization ----
++PyObject* bc_output_round(const ShotRound& round) {
++    Object word(output_bits(round.word)), observed(output_int_tuple(round.observed));
++    return Py_BuildValue("{s:i,s:i,s:n,s:O,s:O}", "kind", round.kind, "drawn", int(round.drawn), "width",
++            Py_ssize_t(round.width), "word", word.p, "observed", observed.p);
++}
++PyObject* bc_output_snapshot(const ShotCapture& capture, const HistoryResult& result,
++        const std::vector<std::vector<int>>& controller_bits) {
++    Object out(PyDict_New());
++    phase_set(out.p, "version", PyLong_FromLong(1));
++    Object selected(PyTuple_New(capture.noise_selected.size()));
++    for(size_t j = 0; j < capture.noise_selected.size(); j++)
++        PyTuple_SET_ITEM(selected.p, j, PyLong_FromLongLong(capture.noise_selected[j]));
++    phase_set(out.p, "noise_selected", Py_NewRef(selected.p));
++    phase_set(out.p, "noise_weight_n", output_big(result.noise.weight.n));
++    phase_set(out.p, "noise_weight_d", output_big(result.noise.weight.d));
++    if(result.noise.scientific_weight)
++        phase_set(out.p, "noise_weight_scientific",
++                Py_BuildValue("(dL)", result.noise.scientific_weight->first,
++                        (long long)result.noise.scientific_weight->second));
++    else phase_set(out.p, "noise_weight_scientific", Py_NewRef(Py_None));
++    phase_set(out.p, "sector_coordinates", output_bits(capture.sector_coordinates));
++    Object rounds(PyList_New(capture.rounds.size()));
++    for(size_t j = 0; j < capture.rounds.size(); j++)
++        PyList_SET_ITEM(rounds.p, j, bc_output_round(capture.rounds[j]));
++    phase_set(out.p, "rounds", Py_NewRef(rounds.p));
++    Object bits(PyList_New(controller_bits.size()));
++    for(size_t j = 0; j < controller_bits.size(); j++)
++        PyList_SET_ITEM(bits.p, j, output_int_tuple(controller_bits[j]));
++    phase_set(out.p, "controller_bits", Py_NewRef(bits.p));
++    phase_set(out.p, "frame_x", output_bits(capture.frame_x));
++    phase_set(out.p, "frame_z", output_bits(capture.frame_z));
++    phase_set(out.p, "sampled_mass", output_scalar(capture.sampled_mass));
++    phase_set(out.p, "contradictions", PyLong_FromSize_t(capture.contradictions));
++    {  // bc.selmany2 gate-1 diagnostics: final session/committed state
++        phase_set(out.p, "session_base", output_bits(capture.session_base));
++        phase_set(out.p, "session_constant", PyLong_FromLong(capture.session_constant));
++        phase_set(out.p, "session_quadratic_linear", compiler_intvec(capture.session_quadratic_linear));
++        phase_set(out.p, "session_quadratic_upper", compiler_bitvec(capture.session_quadratic_upper));
++        phase_set(out.p, "session_common", compiler_intvec(capture.session_common));
++        phase_set(out.p, "session_actual_closed", output_bits(capture.session_actual_closed));
++        phase_set(out.p, "committed_events", compiler_bitvec(capture.committed_events));
++        phase_set(out.p, "committed_outcomes", output_int_tuple(capture.committed_outcomes));
++        phase_set(out.p, "committed_rhs", output_int_tuple(capture.committed_rhs));
++        phase_set(out.p, "session_geometry_updates", PyLong_FromSize_t(capture.session_geometry_updates));
++        phase_set(out.p, "session_geometry_reuses", PyLong_FromSize_t(capture.session_geometry_reuses));
++    }
++    phase_set(out.p, "proposal_denominator",
++            result.proposal_denominator ? output_big(*result.proposal_denominator) : Py_NewRef(Py_None));
++    Object samples(output_int_tuple(result.samples));
++    phase_set(out.p, "samples", Py_NewRef(samples.p));
++    Py_INCREF(out.p);
++    return out.p;
++}
++struct BcReplayData {
++    ShotReplay plan;
++    std::vector<std::vector<int>> controller_bits;
++};
++BcReplayData bc_read_replay(PyObject* raw) {
++    if(!PyDict_Check(raw)) throw std::invalid_argument("replay snapshot dictionary required");
++    BcReplayData out;
++    Seq selected(field(raw, "noise_selected"));
++    out.plan.noise_selected.reserve(selected.size());
++    for(size_t j = 0; j < selected.size(); j++) out.plan.noise_selected.push_back(integer(selected[j]));
++    out.plan.noise_weight = FileFraction(big(field(raw, "noise_weight_n")), big(field(raw, "noise_weight_d")));
++    if(auto* value = PyDict_GetItemString(raw, "noise_weight_scientific"); value && value != Py_None) {
++        Seq pair(value);
++        if(pair.size() != 2) throw std::invalid_argument("scientific weight shape");
++        double mantissa = PyFloat_AsDouble(pair[0]);
++        if(PyErr_Occurred()) throw std::invalid_argument("scientific weight mantissa");
++        out.plan.noise_scientific = std::make_pair(mantissa, integer(pair[1]));
++    }
++    out.plan.sector_coordinates = bits(field(raw, "sector_coordinates"));
++    Seq rounds(field(raw, "rounds"));
++    for(size_t j = 0; j < rounds.size(); j++) {
++        PyObject* row = rounds[j];
++        ShotRound round;
++        round.kind = index_int(field(row, "kind"));
++        round.drawn = PyObject_IsTrue(field(row, "drawn")) != 0;
++        round.width = natural(field(row, "width"));
++        round.word = bits(field(row, "word"));
++        if(round.word.size() > round.width) throw std::invalid_argument("replay word wider than its request");
++        round.observed = intvec(field(row, "observed"));
++        out.plan.rounds.push_back(std::move(round));
++    }
++    Seq controllers(field(raw, "controller_bits"));
++    for(size_t j = 0; j < controllers.size(); j++) out.controller_bits.push_back(intvec(controllers[j]));
++    return out;
++}
++// sample_file_execution_capture(handle, rng, draw, skip_evaluation) ->
++// {"result": <output_history dict>, "snapshot": <S1 dict>}.
++// draw = None keeps the native random draw (rng consumed exactly as in
++// sample_file_execution); draw = ascending distinct global action indices
++// supplies that fixed selection instead (untilted plans only: their exact
++// weight is identically one, matching draw_noise).
++PyObject* sample_file_execution_capture(PyObject*, PyObject* args) {
++    try {
++        PyObject *cap, *rng, *raw_draw;
++        int skip = 0;
++        if(!PyArg_ParseTuple(args, "OOO|p", &cap, &rng, &raw_draw, &skip)) return nullptr;
++        auto* owner = execution_handle(cap);
++        if(!owner) return nullptr;
++        auto base = execution_hooks(*owner, rng);
++        ShotCapture capture;
++        std::vector<std::vector<int>> controller_bits;
++        ExecutionHooks hooks = base;
++        hooks.controller = [base, &controller_bits](const std::string& stage, size_t index,
++                                   const std::vector<int>& callback_bits, size_t count) {
++            auto out = base.controller(stage, index, callback_bits, count);
++            controller_bits.push_back(out);
++            return out;
++        };
++        std::optional<ActualNoise> supplied;
++        CompiledExperiment::ExclusiveUse use(*owner->run);
++        if(raw_draw != Py_None) {
++            Seq draw(raw_draw);
++            FileNoiseDraw selected;
++            selected.selected.reserve(draw.size());
++            for(size_t j = 0; j < draw.size(); j++) {
++                auto index = integer(draw[j]);
++                if(j && index <= selected.selected.back())
++                    throw std::invalid_argument("draw indices must be strictly ascending");
++                selected.selected.push_back(index);
++            }
++            size_t actions = owner->run->noise.actions.size();
++            for(auto index : selected.selected)
++                if(index < 0 || index >= int64_t(actions))
++                    throw std::invalid_argument("selected action index out of range");
++            if(!owner->run->noise.factor_groups.empty() || !owner->run->noise.factor_powers.empty())
++                throw std::invalid_argument(
++                        "fixed-index draws require an untilted noise plan (physical sampling)");
++            selected.scientific_weight = std::pair<double, int64_t>{0.5, 1};
++            capture.noise_selected = selected.selected;  // the snapshot must carry a supplied selection too
++            supplied = noise_actions(owner->run->noise, selected);
++        }
++        auto result = native_work(
++                [&]() { return owner->run->sample(hooks, supplied, &capture, nullptr, skip != 0); });
++        Object history(output_history(result));
++        Object snapshot(bc_output_snapshot(capture, result, controller_bits));
++        return Py_BuildValue("{s:O,s:O}", "result", history.p, "snapshot", snapshot.p);
++    } catch(...) { return execution_error(); }
++}
++// replay_file_execution(handle, snapshot, skip_evaluation) -> <output_history dict>.
++// Bit-for-bit target of the captured shot; no randomness is drawn.
++PyObject* replay_file_execution(PyObject*, PyObject* args) {
++    try {
++        PyObject *cap, *raw;
++        int skip = 0;
++        if(!PyArg_ParseTuple(args, "OO|p", &cap, &raw, &skip)) return nullptr;
++        auto* owner = execution_handle(cap);
++        if(!owner) return nullptr;
++        auto replay = bc_read_replay(raw);
++        size_t actions = owner->run->noise.actions.size();
++        for(auto index : replay.plan.noise_selected)
++            if(index < 0 || index >= int64_t(actions))
++                throw std::invalid_argument("replay action index out of range");
++        size_t controller_index = 0;
++        ExecutionHooks hooks;
++        hooks.seed = []() -> uint64_t {
++            throw std::logic_error("bc replay: unexpected randomness draw (snapshot incomplete)");
++            return 0;
++        };
++        hooks.controller = [&replay, &controller_index](const std::string&, size_t,
++                                  const std::vector<int>&, size_t count) {
++            if(controller_index >= replay.controller_bits.size())
++                throw std::invalid_argument("bc replay: controller bits exhausted");
++            auto out = replay.controller_bits[controller_index++];
++            if(out.size() != count) throw std::invalid_argument("bc replay: controller output width mismatch");
++            return out;
++        };
++        FileNoiseDraw selected;
++        selected.selected = replay.plan.noise_selected;
++        selected.weight = replay.plan.noise_weight;
++        selected.scientific_weight = replay.plan.noise_scientific;
++        CompiledExperiment::ExclusiveUse use(*owner->run);
++        auto supplied = noise_actions(owner->run->noise, selected);
++        auto result = native_work(
++                [&]() { return owner->run->sample(hooks, supplied, nullptr, &replay.plan, skip != 0); });
++        return output_history(result);
++    } catch(...) { return execution_error(); }
++}
++// replay_file_execution_debug(handle, snapshot) -> {"result", "snapshot"} with
++// the replayed final session/committed state (gate-1 reconciliation).
++PyObject* replay_file_execution_debug(PyObject*, PyObject* args) {
++    try {
++        PyObject *cap, *raw;
++        if(!PyArg_ParseTuple(args, "OO", &cap, &raw)) return nullptr;
++        auto* owner = execution_handle(cap);
++        if(!owner) return nullptr;
++        auto replay = bc_read_replay(raw);
++        size_t controller_index = 0;
++        ExecutionHooks hooks;
++        hooks.seed = []() -> uint64_t {
++            throw std::logic_error("bc replay: unexpected randomness draw (snapshot incomplete)");
++            return 0;
++        };
++        hooks.controller = [&replay, &controller_index](const std::string&, size_t,
++                                  const std::vector<int>&, size_t count) {
++            if(controller_index >= replay.controller_bits.size())
++                throw std::invalid_argument("bc replay: controller bits exhausted");
++            auto out = replay.controller_bits[controller_index++];
++            if(out.size() != count) throw std::invalid_argument("bc replay: controller output width mismatch");
++            return out;
++        };
++        FileNoiseDraw selected;
++        selected.selected = replay.plan.noise_selected;
++        selected.weight = replay.plan.noise_weight;
++        selected.scientific_weight = replay.plan.noise_scientific;
++        CompiledExperiment::ExclusiveUse use(*owner->run);
++        auto supplied = noise_actions(owner->run->noise, selected);
++        ShotCapture capture;
++        auto result = native_work(
++                [&]() { return owner->run->sample(hooks, supplied, &capture, &replay.plan, false); });
++        Object history(output_history(result));
++        Object snapshot_out(bc_output_snapshot(capture, result, replay.controller_bits));
++        return Py_BuildValue("{s:O,s:O}", "result", history.p, "snapshot", snapshot_out.p);
++    } catch(...) { return execution_error(); }
++}
++// bc.selmany2.1 (2026-10-26, WP4/PLAN.md §2): batch capture entry.
++// sample_file_execution_capture_many(handle, rng, count, skip_evaluation) ->
++// compact per-shot S1 stream for the hybrid pipeline: one hooks setup and one
++// exclusive-use lock around the whole batch, and per shot only the §6 fields
++// the GPU replay consumes (wide vectors packed as bytes objects instead of
++// Python int tuples, no diagnostic snapshot dict). The RNG consumption order
++// and the controller callback path are exactly those of calling
++// sample_file_execution_capture count times with one rng, so the streams must
++// match bit for bit (tests/test_selmany2_unit.py). Existing entries unchanged.
++PyObject* sample_file_execution_capture_many(PyObject*, PyObject* args) {
++    try {
++        PyObject *cap, *rng;
++        Py_ssize_t count;
++        int skip = 0;
++        if(!PyArg_ParseTuple(args, "OOnp", &cap, &rng, &count, &skip)) return nullptr;
++        if(count < 0) throw std::invalid_argument("negative shot count");
++        auto* owner = execution_handle(cap);
++        if(!owner) return nullptr;
++        auto base = execution_hooks(*owner, rng);
++        std::vector<int64_t> noise_flat;
++        std::vector<int64_t> noise_off{0};
++        std::vector<int64_t> ctrl_flat;
++        std::vector<int64_t> ctrl_off{0}, ctrl_calls;
++        std::vector<Bits> sector;
++        std::vector<int64_t> round_off{0}, round_kind, round_width;
++        std::vector<int64_t> round_drawn;
++        std::vector<std::string> round_words, round_obs, samples;
++        std::vector<Integer> weight_n, weight_d, proposal;
++        std::vector<Scalar> mass;
++        std::vector<std::pair<double, int64_t>> scientific;
++        std::vector<int64_t> contradictions;
++        {
++            CompiledExperiment::ExclusiveUse use(*owner->run);
++            for(Py_ssize_t s = 0; s < count; s++) {
++                ShotCapture capture;
++                std::vector<std::vector<int>> controller_bits;
++                ExecutionHooks hooks = base;
++                hooks.controller = [base, &controller_bits](const std::string& stage, size_t index,
++                                           const std::vector<int>& callback_bits, size_t width) {
++                    auto out = base.controller(stage, index, callback_bits, width);
++                    controller_bits.push_back(out);
++                    return out;
++                };
++                auto result = native_work(
++                        [&]() { return owner->run->sample(hooks, {}, &capture, nullptr, skip != 0); });
++                noise_flat.insert(noise_flat.end(), capture.noise_selected.begin(),
++                        capture.noise_selected.end());
++                noise_off.push_back(Py_ssize_t(noise_flat.size()));
++                for(const auto& bits : controller_bits)
++                    ctrl_flat.insert(ctrl_flat.end(), bits.begin(), bits.end());
++                ctrl_off.push_back(Py_ssize_t(ctrl_flat.size()));
++                ctrl_calls.push_back(Py_ssize_t(controller_bits.size()));
++                sector.push_back(capture.sector_coordinates);
++                for(const auto& round : capture.rounds) {
++                    round_kind.push_back(round.kind);
++                    round_drawn.push_back(round.drawn ? 1 : 0);
++                    round_width.push_back(Py_ssize_t(round.width));
++                    size_t nbytes = (round.width + 7) / 8;  // §6 word_len: fixed width, little-endian
++                    std::string word(nbytes, '\0');
++                    for(size_t j = 0; j < nbytes && j / sizeof(uint64_t) < round.word.w.size(); j++)
++                        word[j] = char(reinterpret_cast<const uint8_t*>(round.word.w.data())[j]);
++                    round_words.push_back(std::move(word));
++                    std::string obs(round.observed.size(), '\0');
++                    for(size_t j = 0; j < round.observed.size(); j++) {
++                        if(round.observed[j] < -128 || round.observed[j] > 127)
++                            throw std::invalid_argument("observed value outside int8 packing range");
++                        obs[j] = char(int8_t(round.observed[j]));
++                    }
++                    round_obs.push_back(std::move(obs));
++                }
++                round_off.push_back(Py_ssize_t(round_words.size()));  // cumulative round cursor
++                std::string packed(result.samples.size(), '\0');
++                for(size_t j = 0; j < result.samples.size(); j++) {
++                    if(result.samples[j] < -128 || result.samples[j] > 127)
++                        throw std::invalid_argument("sample value outside int8 packing range");
++                    packed[j] = char(int8_t(result.samples[j]));
++                }
++                samples.push_back(std::move(packed));
++                weight_n.push_back(result.noise.weight.n);
++                weight_d.push_back(result.noise.weight.d);
++                if(result.noise.scientific_weight)
++                    scientific.push_back(*result.noise.scientific_weight);
++                else scientific.push_back({0.0, 0});  // absent marker (mantissa 0)
++                proposal.push_back(result.proposal_denominator ? *result.proposal_denominator : Integer(0));
++                mass.push_back(capture.sampled_mass);
++                contradictions.push_back(Py_ssize_t(capture.contradictions));
++            }
++        }
++        auto ints64 = [](const std::vector<int64_t>& v) -> PyObject* {
++            PyObject* out = PyList_New(v.size());
++            if(!out) return nullptr;
++            for(size_t j = 0; j < v.size(); j++) {
++                auto* item = PyLong_FromLongLong(v[j]);
++                if(!item) { Py_DECREF(out); return nullptr; }
++                PyList_SET_ITEM(out, j, item);
++            }
++            return out;
++        };
++        auto strings = [](const std::vector<std::string>& v) -> PyObject* {
++            PyObject* out = PyList_New(v.size());
++            if(!out) return nullptr;
++            for(size_t j = 0; j < v.size(); j++) {
++                auto* item = PyBytes_FromStringAndSize(v[j].data(), Py_ssize_t(v[j].size()));
++                if(!item) { Py_DECREF(out); return nullptr; }
++                PyList_SET_ITEM(out, j, item);
++            }
++            return out;
++        };
++        auto bigs = [](const std::vector<Integer>& v) -> PyObject* {
++            PyObject* out = PyList_New(v.size());
++            if(!out) return nullptr;
++            for(size_t j = 0; j < v.size(); j++) {
++                auto* item = output_big(v[j]);
++                if(!item) { Py_DECREF(out); return nullptr; }
++                PyList_SET_ITEM(out, j, item);
++            }
++            return out;
++        };
++        Object sectors(PyList_New(sector.size()));
++        for(size_t j = 0; j < sector.size(); j++) {
++            auto* p = output_bits(sector[j]);
++            if(!p) throw std::bad_alloc();
++            PyList_SET_ITEM(sectors.p, j, p);
++        }
++        Object masses(PyList_New(mass.size()));
++        for(size_t j = 0; j < mass.size(); j++) {
++            Object c(PyTuple_New(4));
++            for(size_t k = 0; k < 4; k++) {
++                auto* p = output_big(mass[j].c[k]);
++                if(!p) throw std::bad_alloc();
++                PyTuple_SET_ITEM(c.p, k, p);
++            }
++            PyObject* entry = Py_BuildValue("(Ol)", c.p, (long)mass[j].power);
++            if(!entry) throw std::bad_alloc();
++            PyList_SET_ITEM(masses.p, j, entry);  // steals the fresh entry reference
++        }
++        Object n_flat(ints64(noise_flat)), n_off(ints64(noise_off));
++        Object c_flat(ints64(ctrl_flat)), c_off(ints64(ctrl_off)), c_calls(ints64(ctrl_calls));
++        Object r_off(ints64(round_off)), r_kind(ints64(round_kind));
++        Object r_drawn(ints64(round_drawn)), r_width(ints64(round_width));
++        Object r_words(strings(round_words)), r_obs(strings(round_obs));
++        Object s_bytes(strings(samples));
++        Object w_n(bigs(weight_n)), w_d(bigs(weight_d)), prop(bigs(proposal));
++        Object contra(ints64(contradictions));
++        std::vector<int64_t> sci_exps(scientific.size());
++        for(size_t j = 0; j < scientific.size(); j++) sci_exps[j] = scientific[j].second;
++        Object sci_mant(PyList_New(scientific.size()));
++        for(size_t j = 0; j < scientific.size(); j++) {
++            auto* m = PyFloat_FromDouble(scientific[j].first);
++            if(!m) throw std::bad_alloc();
++            PyList_SET_ITEM(sci_mant.p, j, m);
++        }
++        Object sci_exp(ints64(sci_exps));
++        Object out(PyDict_New());
++        phase_set(out.p, "count", PyLong_FromSsize_t(count));
++        phase_set(out.p, "noise_selected", Py_NewRef(n_flat.p));
++        phase_set(out.p, "noise_offsets", Py_NewRef(n_off.p));
++        phase_set(out.p, "controller_bits", Py_NewRef(c_flat.p));
++        phase_set(out.p, "controller_offsets", Py_NewRef(c_off.p));
++        phase_set(out.p, "controller_calls", Py_NewRef(c_calls.p));
++        phase_set(out.p, "sector_coordinates", Py_NewRef(sectors.p));
++        phase_set(out.p, "round_offsets", Py_NewRef(r_off.p));
++        phase_set(out.p, "round_kind", Py_NewRef(r_kind.p));
++        phase_set(out.p, "round_drawn", Py_NewRef(r_drawn.p));
++        phase_set(out.p, "round_width", Py_NewRef(r_width.p));
++        phase_set(out.p, "round_word_bytes", Py_NewRef(r_words.p));
++        phase_set(out.p, "round_obs_bytes", Py_NewRef(r_obs.p));
++        phase_set(out.p, "samples", Py_NewRef(s_bytes.p));
++        phase_set(out.p, "weight_n", Py_NewRef(w_n.p));
++        phase_set(out.p, "weight_d", Py_NewRef(w_d.p));
++        phase_set(out.p, "proposal_denominator", Py_NewRef(prop.p));
++        phase_set(out.p, "contradictions", Py_NewRef(contra.p));
++        phase_set(out.p, "sampled_mass", Py_NewRef(masses.p));
++        phase_set(out.p, "weight_scientific_mantissa", Py_NewRef(sci_mant.p));
++        phase_set(out.p, "weight_scientific_exponent", Py_NewRef(sci_exp.p));
++        phase_set(out.p, "skip_evaluation", PyBool_FromLong(skip));
++        Py_INCREF(out.p);
++        return out.p;
++    } catch(...) { return execution_error(); }
++}
++// bc_fault_frame_query(handle, [(anchor, wire, pauli), ...]) -> (x, z) of the
++// engine stage's compiled plan fault_frame(..., track_global_phase=false).
++// §7-step-2 reconciliation hook: the exact transport rows the native frame
++// consumes, so the exported §A3 tables can be checked bit for bit.
++PyObject* bc_fault_frame_query(PyObject*, PyObject* args) {
++    try {
++        PyObject *cap, *raw;
++        if(!PyArg_ParseTuple(args, "OO", &cap, &raw)) return nullptr;
++        auto* owner = execution_handle(cap);
++        if(!owner) return nullptr;
++        auto engine = owner->run->plans.get(owner->run->source.stage("recovery"));
++        std::vector<Fault> faults;
++        Seq rows(raw);
++        for(size_t j = 0; j < rows.size(); j++) {
++            Seq row(rows[j]);
++            if(row.size() != 3) throw std::invalid_argument("fault query shape");
++            auto found = engine->locations.find(compiler_string(row[0]));
++            if(found == engine->locations.end())
++                throw std::invalid_argument("unknown noise anchor");
++            faults.push_back({found->second, index_int(row[1]), index_int(row[2])});
++        }
++        CompiledExperiment::ExclusiveUse use(*owner->run);
++        const auto& plan = engine->plan->compiled.plan;
++        if(!faults.empty()) {  // also report the transport row the plan selects
++            const auto& f = faults.front();
++            const auto& loc = plan.locations.at(f.location);
++            const auto& hs = plan.histories.at(f.wire);
++            auto h = std::upper_bound(hs.begin(), hs.end(), loc.index,
++                    [](int v, const auto& a) { return v < a.first; });
++            --h;
++            const auto& ss = plan.suffix.at(h->second);
++            auto it = std::lower_bound(ss.begin(), ss.end(), loc.position,
++                    [](const auto& a, int v) { return a.position < v; });
++            auto frame = plan.fault_frame(faults, false);
++            Object x(output_bits(frame.x)), z(output_bits(frame.z));
++            Object ex(output_bits(it->x.materialize().x)), ez(output_bits(it->z.materialize().z));
++            Object detail(PyDict_New());
++            phase_set(detail.p, "entry_x", Py_NewRef(ex.p));
++            phase_set(detail.p, "entry_z", Py_NewRef(ez.p));
++            phase_set(detail.p, "entry_position", PyLong_FromLong(int(it->position)));
++            phase_set(detail.p, "suffix_wire", PyLong_FromSsize_t(Py_ssize_t(h->second)));
++            phase_set(detail.p, "location_index", PyLong_FromSsize_t(Py_ssize_t(loc.index)));
++            return Py_BuildValue("(OOO)", x.p, z.p, detail.p);
++        }
++        auto frame = plan.fault_frame(faults, false);
++        Object x(output_bits(frame.x)), z(output_bits(frame.z));
++        return Py_BuildValue("(OO)", x.p, z.p);
++    } catch(...) { return execution_error(); }
++}
++// §B5 certificate block, dict form: exactly the fields
++// ResourceCertificate::transport() consumes (resource_certificate.hpp:23-84) —
++// certificate-level dimension/terms/linear/upper (the even-difference update)
++// plus the inner PhaseResource's constant_mod8 and the quotient base
++// (axes/lifts/core/linear/upper) that the odd-parity branch compares.
++// Entries and contraction are evaluation inputs, not transport inputs; they
++// stay unexported (LINUX_TODO.md §4). None = certificate absent.
++PyObject* bc_output_certificate(const ResourceCertificate* certificate) {
++    if(!certificate) return Py_NewRef(Py_None);
++    Object row(PyDict_New());
++    phase_set(row.p, "dimension", PyLong_FromSize_t(certificate->dimension));
++    phase_set(row.p, "terms", phase_output_terms(certificate->terms));
++    phase_set(row.p, "linear", phase_output_ints(certificate->linear));
++    phase_set(row.p, "upper", phase_output_bits(certificate->upper));
++    Object reference(PyDict_New());
++    const auto& resource = certificate->reference;
++    phase_set(reference.p, "constant_mod8", PyLong_FromLong(resource.constant_mod8));
++    phase_set(reference.p, "axes", phase_output_bits(resource.quotient.axes));
++    phase_set(reference.p, "lifts", phase_output_bits(resource.quotient.lifts));
++    phase_set(reference.p, "core", phase_output_terms(resource.quotient.core));
++    phase_set(reference.p, "core_phase_mod8", phase_output_ints(resource.core_phase_mod8));
++    phase_set(reference.p, "linear", phase_output_ints(resource.quotient.linear));
++    phase_set(reference.p, "upper", phase_output_bits(resource.quotient.upper));
++    phase_set(reference.p, "database_hit", PyBool_FromLong(resource.database_hit));
++    phase_set(reference.p, "database_product", PyBool_FromLong(resource.database_product));
++    phase_set(
++            reference.p, "amplitude_denominator_power", PyLong_FromLong(resource.amplitude_denominator_power));
++    phase_set(reference.p, "term_bound", PyLong_FromSize_t(certificate->term_bound()));
++    phase_set(row.p, "reference", Py_NewRef(reference.p));
++    Py_INCREF(row.p);
++    return row.p;  // owning reference
++}
++// export_query_schedules(handle) -> static (cross-shot constant) tables of the
++// prepared experiment: per-stage IR dict + full plan tables + frames + record
++// maps + reference networks + cached query networks, the session layer
++// (sector support, completed caps, control metadata, task statics) and the
++// 13-query index. §B deep per-network tables are reachable through the
++// exported IR/specs via make_boundary_trace + compile_boundary_queries.
++PyObject* export_query_schedules(PyObject*, PyObject* cap) {
++    try {
++        auto* owner = execution_handle(cap);
++        if(!owner) return nullptr;
++        CompiledExperiment::ExclusiveUse use(*owner->run);
++        auto& run = *owner->run;
++        if(!run.complete)
++            throw std::invalid_argument("export_query_schedules requires a prepared execution");
++        bool guarded = !run.source.guarded_ids.empty() || !run.source.controls.conditional_noise.empty() ||
++                (run.source.recovery_controls && !run.source.recovery_controls->conditional_noise.empty());
++        Object out(PyDict_New());
++        phase_set(out.p, "format", PyUnicode_FromString("bc.selmany2.query-schedules/2"));
++        phase_set(out.p, "notes", PyUnicode_FromString(
++                "dict form of QUERY_EXPORT_SPEC.md §5 §A/§C plus §B entries as cached network specs; "
++                "deep §B tables reconstruct via stages[<s>].ir + limits through make_boundary_trace + "
++                "compile_boundary_queries(spec, maps=True). /2 (2026-10-26) is additive over /1: "
++                "per-network certificates{joint,stable_pairing,inherited,reduction_algebra} (§B5 transport-"
++                "consumed fields) and top-level noise_actions{count,categories,offsets,actions} (§A7, "
++                "encoding = file_noise_actions); no /1 key changed, moved or removed — /1 readers that "
++                "ignore unknown keys consume /2 unchanged"));
++        phase_set(out.p, "conditional_noise", PyBool_FromLong(guarded));
++        phase_set(out.p, "proposal", PyBool_FromLong(run.proposal));
++        phase_set(out.p, "needs_history", PyBool_FromLong(run.needs_history()));
++        phase_set(out.p, "target_normalization", output_scalar(run.target_normalization));
++        phase_set(out.p, "traced", PyLong_FromSize_t(run.source.target ? run.source.target->traced.size() : 0));
++        {  // §A7 noise action table (engine level): global index -> anchor/gates/report.
++           // Identical encoding to file_noise_actions; offsets[c] = category c's
++           // first index. S1 replay step 1 (spec §3.1) consumes this static map
++           // without holding the native noise plan handle.
++            const auto& noise = run.noise;
++            Object table(PyDict_New());
++            phase_set(table.p, "count", PyLong_FromSize_t(noise.actions.size()));
++            phase_set(table.p, "categories", PyLong_FromSize_t(noise.categories.size()));
++            Object offsets(PyTuple_New(noise.offsets.size()));
++            for(size_t j = 0; j < noise.offsets.size(); j++)
++                PyTuple_SET_ITEM(offsets.p, j, PyLong_FromSize_t(noise.offsets[j]));
++            phase_set(table.p, "offsets", Py_NewRef(offsets.p));
++            Object actions(PyTuple_New(noise.actions.size()));
++            for(size_t j = 0; j < noise.actions.size(); j++) {
++                const FileNoiseAction action = noise.actions[j];  // materializes virtual alternatives
++                Object anchor(PyUnicode_FromString(action.anchor.c_str()));
++                if(action.anchor == "report")
++                    PyTuple_SET_ITEM(actions.p, j, Py_BuildValue("(Os)", anchor.p, action.report.c_str()));
++                else {
++                    Object gates(PyTuple_New(action.gates.size()));
++                    for(size_t k = 0; k < action.gates.size(); k++) {
++                        char pauli[2] = {action.gates[k].first, 0};
++                        PyTuple_SET_ITEM(gates.p, k,
++                                Py_BuildValue("(sn)", pauli, Py_ssize_t(action.gates[k].second)));
++                    }
++                    PyTuple_SET_ITEM(actions.p, j, Py_BuildValue("(OO)", anchor.p, gates.p));
++                }
++            }
++            phase_set(table.p, "actions", Py_NewRef(actions.p));
++            phase_set(out.p, "noise_actions", Py_NewRef(table.p));
++        }
++        phase_set(out.p, "sector_support", output_ket(run.sector_support));
++        {
++            Object rows(PyList_New(run.sector_rows.size()));
++            for(size_t j = 0; j < run.sector_rows.size(); j++) {
++                Object row(PyTuple_New(run.sector_rows[j].size()));
++                for(size_t k = 0; k < run.sector_rows[j].size(); k++)
++                    PyTuple_SET_ITEM(row.p, k, PyUnicode_FromString(run.sector_rows[j][k].c_str()));
++                PyList_SET_ITEM(rows.p, j, Py_NewRef(row.p));
++            }
++            phase_set(out.p, "sector_rows", Py_NewRef(rows.p));
++        }
++        {
++            Object caps(PyDict_New());
++            for(const auto& [purpose, rows] : run.completed_caps)
++                phase_set(caps.p, purpose.c_str(), compiler_bitvec(rows));
++            phase_set(out.p, "completed_caps", Py_NewRef(caps.p));
++        }
++        {  // §C6 task statics
++            Object task(PyDict_New());
++            Object selection(PyList_New(run.task.boundaries.selection.size()));
++            for(size_t j = 0; j < run.task.boundaries.selection.size(); j++) {
++                Object row(PyTuple_New(run.task.boundaries.selection[j].size()));
++                for(size_t k = 0; k < run.task.boundaries.selection[j].size(); k++)
++                    PyTuple_SET_ITEM(
++                            row.p, k, PyUnicode_FromString(run.task.boundaries.selection[j][k].c_str()));
++                PyList_SET_ITEM(selection.p, j, Py_NewRef(row.p));
++            }
++            phase_set(task.p, "selection", Py_NewRef(selection.p));
++            phase_set(task.p, "outcomes", output_int_tuple(run.task.outcomes));
++            Object observables(PyTuple_New(run.task.boundaries.observables.size()));
++            for(size_t j = 0; j < run.task.boundaries.observables.size(); j++) {
++                Object ox(output_bits(run.task.boundaries.observables[j].first)),
++                        oz(output_bits(run.task.boundaries.observables[j].second));
++                PyTuple_SET_ITEM(observables.p, j, Py_BuildValue("(OO)", ox.p, oz.p));
++            }
++            phase_set(task.p, "observables", Py_NewRef(observables.p));
++            Object samples(PyTuple_New(run.task.boundaries.sample_records.size()));
++            for(size_t j = 0; j < run.task.boundaries.sample_records.size(); j++)
++                PyTuple_SET_ITEM(samples.p, j, PyLong_FromSize_t(run.task.boundaries.sample_records[j]));
++            phase_set(task.p, "sample_records", Py_NewRef(samples.p));
++            Object targets(PyTuple_New(run.task.boundaries.target_records.size()));
++            for(size_t j = 0; j < run.task.boundaries.target_records.size(); j++)
++                PyTuple_SET_ITEM(targets.p, j, PyUnicode_FromString(run.task.boundaries.target_records[j].c_str()));
++            phase_set(task.p, "target_records", Py_NewRef(targets.p));
++            Object terminal(PyList_New(run.family.terminal_history.size()));
++            for(size_t j = 0; j < run.family.terminal_history.size(); j++) {
++                Object row(PyTuple_New(run.family.terminal_history[j].size()));
++                for(size_t k = 0; k < run.family.terminal_history[j].size(); k++)
++                    PyTuple_SET_ITEM(
++                            row.p, k, PyUnicode_FromString(run.family.terminal_history[j][k].c_str()));
++                PyList_SET_ITEM(terminal.p, j, Py_NewRef(row.p));
++            }
++            phase_set(task.p, "terminal_history", Py_NewRef(terminal.p));
++            phase_set(out.p, "task", Py_NewRef(task.p));
++        }
++        {  // §C7 control metadata
++            auto input_dict = [](const ControllerInput& input) {
++                Object records(output_bits(input.records));
++                Object decisions(PyTuple_New(input.decisions.size()));
++                for(size_t k = 0; k < input.decisions.size(); k++)
++                    PyTuple_SET_ITEM(decisions.p, k, PyLong_FromSize_t(input.decisions[k]));
++                return Py_BuildValue("{s:O,s:i,s:O}", "records", records.p, "constant", input.constant,
++                        "decisions", decisions.p);
++            };
++            auto metadata_dict = [&](const FileControlMetadata& metadata) {
++                Object row(PyDict_New());
++                phase_set(row.p, "num_records", PyLong_FromSize_t(metadata.num_records));
++                Object order(PyTuple_New(metadata.decision_order.size()));
++                for(size_t j = 0; j < metadata.decision_order.size(); j++) {
++                    const auto& target = metadata.decision_order[j];
++                    Object inverted(PyBool_FromLong(target.inverted));
++                    PyTuple_SET_ITEM(order.p, j,
++                            Py_BuildValue("{s:s,s:n,s:L,s:O,s:s}", "kind", target.kind.c_str(), "index",
++                                    Py_ssize_t(target.index), "version", (long long)target.version, "inverted",
++                                    inverted.p, "pauli", target.pauli.c_str()));
++                }
++                phase_set(row.p, "decision_order", Py_NewRef(order.p));
++                Object callbacks(PyList_New(metadata.callbacks.size()));
++                for(size_t j = 0; j < metadata.callbacks.size(); j++) {
++                    const auto& call = metadata.callbacks[j];
++                    Object inputs(PyTuple_New(call.inputs.size()));
++                    for(size_t k = 0; k < call.inputs.size(); k++)
++                        PyTuple_SET_ITEM(inputs.p, k, input_dict(call.inputs[k]));
++                    Object outputs(PyTuple_New(call.outputs.size()));
++                    for(size_t k = 0; k < call.outputs.size(); k++)
++                        PyTuple_SET_ITEM(outputs.p, k, PyLong_FromSize_t(call.outputs[k]));
++                    Object entry(Py_BuildValue("{s:n,s:s}", "instruction", Py_ssize_t(call.instruction), "id",
++                            call.id.c_str()));
++                    phase_set(entry.p, "inputs", Py_NewRef(inputs.p));
++                    phase_set(entry.p, "outputs", Py_NewRef(outputs.p));
++                    PyList_SET_ITEM(callbacks.p, j, Py_NewRef(entry.p));
++                }
++                phase_set(row.p, "callbacks", Py_NewRef(callbacks.p));
++                Object conditional(PyList_New(metadata.conditional_noise.size()));
++                for(size_t j = 0; j < metadata.conditional_noise.size(); j++) {
++                    const auto& call = metadata.conditional_noise[j];
++                    Object guard(input_dict(call.guard));
++                    Object entry(Py_BuildValue("{s:n,s:s}", "instruction", Py_ssize_t(call.instruction), "id",
++                            call.id.c_str()));
++                    phase_set(entry.p, "guard", Py_NewRef(guard.p));
++                    PyList_SET_ITEM(conditional.p, j, Py_NewRef(entry.p));
++                }
++                phase_set(row.p, "conditional_noise", Py_NewRef(conditional.p));
++                Py_INCREF(row.p);
++                return row.p;  // owning reference (Object is move-only)
++            };
++            Object controls(PyDict_New());
++            phase_set(controls.p, "protocol", metadata_dict(run.source.controls));
++            if(run.source.recovery_controls) {
++                phase_set(controls.p, "recovery", metadata_dict(*run.source.recovery_controls));
++            }
++            phase_set(out.p, "controls", Py_NewRef(controls.p));
++        }
++        {
++            Object stages(PyDict_New());
++            auto export_stage = [&](const std::string& stage, FileBoundary& engine) {
++                const auto& plan = *engine.plan;
++                Object row(PyDict_New());
++                {  // §A1 IR dict, round-trips through make_boundary_trace/parse_compiler
++                    Object ir(PyDict_New());
++                    phase_set(ir.p, "initial", output_ket(plan.ir.initial));
++                    phase_set(ir.p, "inputs", compiler_intvec(plan.ir.inputs));
++                    phase_set(ir.p, "outputs", compiler_intvec(plan.ir.outputs));
++                    phase_set(ir.p, "records", PyLong_FromSize_t(plan.ir.records));
++                    phase_set(ir.p, "max_path_bits", PyLong_FromSize_t(plan.ir.max_path_bits));
++                    Object operations(PyTuple_New(plan.ir.operations.size()));
++                    for(size_t j = 0; j < plan.ir.operations.size(); j++) {
++                        const auto& op = plan.ir.operations[j];
++                        Object qubits(compiler_intvec(op.qubits));
++                        PyTuple_SET_ITEM(operations.p, j,
++                                Py_BuildValue("(sOiiiiiss)", op.kind.c_str(), qubits.p, op.exponent, op.record,
++                                        op.sign, op.location, op.feedback_slot, op.pauli.c_str(),
++                                        op.paulis.c_str()));
++                    }
++                    phase_set(ir.p, "operations", Py_NewRef(operations.p));
++                    phase_set(row.p, "ir", Py_NewRef(ir.p));
++                }
++                {
++                    Object limits(PyDict_New());
++                    phase_set(limits.p, "max_quotient_rank", PyLong_FromSize_t(plan.limits.max_quotient_rank));
++                    phase_set(limits.p, "max_terms", PyLong_FromSize_t(plan.limits.max_terms));
++                    phase_set(limits.p, "max_table_bytes", PyLong_FromSize_t(plan.limits.max_table_bytes));
++                    phase_set(row.p, "limits", Py_NewRef(limits.p));
++                    phase_set(row.p, "max_doubled", PyLong_FromSize_t(plan.max_doubled));
++                }
++                // §A2–§A6 plan tables (dims, locations, histories, suffix frames, magic, continuation)
++                phase_set(row.p, "plan", output_compiler(plan.compiled));
++                {
++                    Object records(PyDict_New());
++                    for(const auto& [name, index] : engine.records)
++                        phase_set(records.p, name.c_str(), PyLong_FromSize_t(index));
++                    phase_set(row.p, "records", Py_NewRef(records.p));
++                    Object locations(PyDict_New());
++                    for(const auto& [name, index] : engine.locations)
++                        phase_set(locations.p, name.c_str(), PyLong_FromSize_t(index));
++                    phase_set(row.p, "locations", Py_NewRef(locations.p));
++                    Object reports(PyDict_New());
++                    for(const auto& [name, entry] : engine.reports) {
++                        Object pair(Py_BuildValue("(sn)", entry.first.c_str(), Py_ssize_t(entry.second)));
++                        phase_set(reports.p, name.c_str(), Py_NewRef(pair.p));
++                    }
++                    phase_set(row.p, "reports", Py_NewRef(reports.p));
++                }
++                if(plan.compiled.plan.continuation) {  // §A6 target continuation
++                    const auto& c = *plan.compiled.plan.continuation;
++                    Object cont(PyDict_New());
++                    phase_set(cont.p, "source_physical", PyLong_FromSize_t(c.source_physical));
++                    phase_set(cont.p, "source_magic", PyLong_FromSize_t(c.source_magic));
++                    phase_set(cont.p, "target_physical", PyLong_FromSize_t(c.target_physical));
++                    Object xs(PyTuple_New(c.x.size())), zs(PyTuple_New(c.z.size()));
++                    for(size_t j = 0; j < c.x.size(); j++)
++                        PyTuple_SET_ITEM(xs.p, j, compiler_frame(c.x[j]));
++                    for(size_t j = 0; j < c.z.size(); j++)
++                        PyTuple_SET_ITEM(zs.p, j, compiler_frame(c.z[j]));
++                    phase_set(cont.p, "x", Py_NewRef(xs.p));
++                    phase_set(cont.p, "z", Py_NewRef(zs.p));
++                    phase_set(row.p, "continuation", Py_NewRef(cont.p));
++                } else phase_set(row.p, "continuation", Py_NewRef(Py_None));
++                phase_set(row.p, "feedback_constant", compiler_frame(engine.feedback_constant));
++                {
++                    Object frames(PyTuple_New(engine.protocol_frames.size()));
++                    for(size_t j = 0; j < engine.protocol_frames.size(); j++)
++                        PyTuple_SET_ITEM(frames.p, j, compiler_frame(engine.protocol_frames[j]));
++                    phase_set(row.p, "protocol_frames", Py_NewRef(frames.p));
++                    Object recovery(PyTuple_New(engine.recovery_frames.size()));
++                    for(size_t j = 0; j < engine.recovery_frames.size(); j++)
++                        PyTuple_SET_ITEM(recovery.p, j, compiler_frame(engine.recovery_frames[j]));
++                    phase_set(row.p, "recovery_frames", Py_NewRef(recovery.p));
++                }
++                {  // §C1 reference networks and record maps
++                    Object networks(PyDict_New());
++                    for(const auto& [purpose, refnet] : engine.reference_networks) {
++                        Object rn(PyDict_New());
++                        phase_set(rn.p, "selection", output_int_tuple(refnet->selection));
++                        phase_set(rn.p, "closed", compiler_bitvec(refnet->closed));
++                        phase_set(rn.p, "closed_images", compiler_bitvec(refnet->closed_images));
++                        phase_set(rn.p, "capped_history", PyLong_FromSize_t(refnet->capped_history));
++                        phase_set(rn.p, "labels_basis", compiler_bitvec(refnet->labels.basis));
++                        phase_set(rn.p, "labels_images", compiler_bitvec(refnet->labels.images));
++                        phase_set(networks.p, purpose.c_str(), Py_NewRef(rn.p));
++                    }
++                    phase_set(row.p, "reference_networks", Py_NewRef(networks.p));
++                    Object maps(PyDict_New());
++                    for(const auto& [purpose, refmap] : engine.reference_records) {
++                        Object physical(PyTuple_New(refmap.physical.size()));
++                        for(size_t k = 0; k < refmap.physical.size(); k++)
++                            PyTuple_SET_ITEM(physical.p, k, PyLong_FromSize_t(refmap.physical[k]));
++                        Object entry(PyDict_New());
++                        phase_set(entry.p, "physical", Py_NewRef(physical.p));
++                        phase_set(maps.p, purpose.c_str(), Py_NewRef(entry.p));
++                    }
++                    phase_set(row.p, "reference_records", Py_NewRef(maps.p));
++                }
++                {  // §B cached query networks of this plan
++                    std::lock_guard<std::mutex> lock(plan.networks_mutex);
++                    Object networks(PyList_New(plan.networks.size()));
++                    size_t j = 0;
++                    for(const auto& [spec, cached] : plan.networks) {
++                        Object entry(PyDict_New());
++                        {
++                            Object keep(compiler_bitvec(spec.keep)), events(compiler_bitvec(spec.events)),
++                                    sx(output_bits(spec.x)), sz(output_bits(spec.z));
++                            phase_set(entry.p, "spec",
++                                    Py_BuildValue("{s:O,s:O,s:O,s:O}", "keep", keep.p, "events", events.p, "x",
++                                            sx.p, "z", sz.p));
++                        }
++                        Object info(compiled_network_info(*cached.network, true));
++                        phase_set(entry.p, "info", Py_NewRef(info.p));
++                        {  // §B5 transport blocks + CompiledNetwork::reduction_algebra
++                          // (query_compiler.hpp:139): without the algebra the GPU-side
++                          // absorb_phase transport can never hit and must rebuild.
++                            Object certificates(PyDict_New());
++                            phase_set(certificates.p, "joint",
++                                    bc_output_certificate(
++                                            cached.network->joint ? &*cached.network->joint : nullptr));
++                            phase_set(certificates.p, "stable_pairing",
++                                    bc_output_certificate(cached.network->stable_pairing
++                                                    ? &*cached.network->stable_pairing
++                                                    : nullptr));
++                            phase_set(certificates.p, "inherited",
++                                    bc_output_certificate(cached.network->inherited.get()));
++                            Object algebra(PyList_New(cached.network->reduction_algebra.size()));
++                            for(size_t k = 0; k < cached.network->reduction_algebra.size(); k++)
++                                PyList_SET_ITEM(
++                                        algebra.p, k, bc_output_certificate(&cached.network->reduction_algebra[k]));
++                            phase_set(certificates.p, "reduction_algebra", Py_NewRef(algebra.p));
++                            phase_set(entry.p, "certificates", Py_NewRef(certificates.p));
++                        }
++                        PyList_SET_ITEM(networks.p, j++, Py_NewRef(entry.p));
++                    }
++                    phase_set(row.p, "networks", Py_NewRef(networks.p));
++                }
++                {  // §B deep-table reconstruction input: the deferred trace side.
++                    // prepare() moves the skeleton into `preparation` and clears
++                    // plan.skeleton (boundary_trace.hpp prepare()), and query()
++                    // drops the preparation again (finish_preparation) — so the
++                    // export first performs exactly the lazy rebuild of
++                    // BoundaryTracePlan::compile(), then serializes the side +
++                    // magic the engine's pair_trace_kernel transcription needs.
++                    std::lock_guard<std::mutex> lock(plan.networks_mutex);
++                    if(!plan.preparation) {
++                        auto temporary = prepare_compiler(plan.ir, false, nullptr, false, CompilerPurpose::Trace);
++                        plan.preparation.emplace(
++                                std::move(temporary.plan.skeleton), temporary.plan.physical, temporary.plan.magic);
++                    }
++                    const auto& prep = *plan.preparation;
++                    Object side(PyDict_New());
++                    phase_set(side.p, "clifford", output_ket(prep.side.clifford));
++                    phase_set(side.p, "phase", phase_output_terms(prep.side.phase));
++                    phase_set(side.p, "trace_width", PyLong_FromSize_t(prep.side.trace_width));
++                    phase_set(side.p, "phase_axes", PyLong_FromSize_t(prep.side.phase_axes));
++                    phase_set(side.p, "magic", phase_output_terms(prep.magic));
++                    phase_set(side.p, "physical", PyLong_FromSize_t(prep.physical));
++                    phase_set(side.p, "exponents", compiler_intvec(plan.compiled.plan.magic));
++                    phase_set(side.p, "max_doubled", PyLong_FromSize_t(plan.max_doubled));
++                    phase_set(row.p, "trace_side", Py_NewRef(side.p));
++                }
++                phase_set(stages.p, stage.c_str(), Py_NewRef(row.p));
++            };
++            for(const auto& [stage, engine] : run.plans.prepared) export_stage(stage, *engine);
++            phase_set(out.p, "stages", Py_NewRef(stages.p));
++        }
++        {  // the closing query family, in evaluation order (file_execution.hpp evaluate)
++          Object queries(PyList_New(0));
++          auto engine_stage = run.source.stage("recovery");
++          auto add = [&](PyObject* entry) {
++              Object own(entry);
++              if(PyList_Append(queries.p, entry) < 0) throw std::bad_alloc();
++          };
++          add(Py_BuildValue("{s:s,s:s}", "kind", "session_mass", "stage", engine_stage.c_str()));
++          add(Py_BuildValue("{s:s,s:s,s:s}", "kind", "completed", "purpose", "acceptance", "stage", engine_stage.c_str()));
++          for(size_t r = 0; r < run.task.boundaries.observables.size(); r++)
++              add(Py_BuildValue("{s:s,s:n,s:s}", "kind", "moment", "observable", Py_ssize_t(r), "stage", engine_stage.c_str()));
++          if(run.source.target)
++              add(Py_BuildValue("{s:s,s:s,s:s}", "kind", "completed", "purpose", "fidelity", "stage", "target"));
++          phase_set(out.p, "queries", Py_NewRef(queries.p));
++        }
++        return Py_NewRef(out.p);
++    } catch(...) { return execution_error(); }
++}
+diff --git a/core/magna/native/bindings/bindings.cpp b/core/magna/native/bindings/bindings.cpp
+index bc03853..e1fb1ea 100644
+--- a/core/magna/native/bindings/bindings.cpp
++++ b/core/magna/native/bindings/bindings.cpp
+@@ -78,6 +78,18 @@ PyMethodDef methods[] = {{"literal_program_layout", literal_program_layout, METH
+         {"file_batch_efficiency", file_batch_efficiency, METH_O, "Export progress diagnostics."},
+         {"sample_file_execution", sample_file_execution, METH_VARARGS, "Draw one complete native causal history."},
+         {"sample_selected_many", sample_selected_many, METH_VARARGS, "magna-perf patch: batch exact draws by global action indices."},
++        {"sample_file_execution_capture", sample_file_execution_capture, METH_VARARGS,
++                "magna bc.selmany2 patch: draw one causal history and export its S1 snapshot."},
++        {"sample_file_execution_capture_many", sample_file_execution_capture_many, METH_VARARGS,
++                "magna bc.selmany2.1 patch (WP4): batch causal histories -> compact S1 stream."},
++        {"replay_file_execution", replay_file_execution, METH_VARARGS,
++                "magna bc.selmany2 patch: replay a captured snapshot deterministically."},
++        {"export_query_schedules", export_query_schedules, METH_O,
++                "magna bc.selmany2 patch: export the static (cross-shot) query schedule tables."},
++        {"bc_fault_frame_query", bc_fault_frame_query, METH_VARARGS,
++                "magna bc.selmany2 patch: native fault_frame of the engine stage's compiled plan."},
++        {"replay_file_execution_debug", replay_file_execution_debug, METH_VARARGS,
++                "magna bc.selmany2 patch: replay a captured snapshot and export the final session state."},
+         {"make_ideal_target", make_ideal_target, METH_VARARGS, "Own a validated inverse-preparation target."},
+         {"validate_terminal_recovery", validate_terminal_recovery, METH_O, "Validate noiseless terminal recovery."},
+         {"parse_file", parse_file, METH_VARARGS, "Parse and own a source-located circuit and static control graph."},
+diff --git a/core/magna/native/bindings/file_execution_bindings.hpp b/core/magna/native/bindings/file_execution_bindings.hpp
+index 61847e3..a654e46 100644
+--- a/core/magna/native/bindings/file_execution_bindings.hpp
++++ b/core/magna/native/bindings/file_execution_bindings.hpp
+@@ -309,6 +309,7 @@ PyObject* sample_file_execution(PyObject*, PyObject* args) {
+     } catch(...) { return execution_error(); }
+ }
+ #include "sample_selected_many.hpp"
++#include "bc_capture.hpp"
+ FileBatch* file_batch_handle(PyObject* cap) {
+     return static_cast<FileBatch*>(PyCapsule_GetPointer(cap, "magic-file-batch-v1"));
+ }
+diff --git a/core/magna/native/runtime/file_execution.hpp b/core/magna/native/runtime/file_execution.hpp
+index ed8c754..3c49c25 100644
+--- a/core/magna/native/runtime/file_execution.hpp
++++ b/core/magna/native/runtime/file_execution.hpp
+@@ -52,6 +52,44 @@ struct ExecutionHooks {
+     std::function<std::vector<int>(const std::string&, size_t, const std::vector<int>&, size_t)> controller;
+     std::function<Bits(const StabilizerTerms&, size_t)> branch;
+ };
++// bc.selmany2: per-shot capture and replay of the native causal draw's complete
++// randomness (S1 snapshot layer, QUERY_EXPORT_SPEC.md §3.1/§6). Capture is a
++// passive side record taken at the existing draw points; replay re-enters the
++// identical code path with the recorded values supplied, so every remaining
++// state transition recomputes deterministically. The default sample() path is
++// unchanged. Only unconditional-noise circuits are supported: a guarded draw
++// would consume an in-flight seed outside this model.
++struct ShotRound {
++    int kind = 0;  // 0 guard probe, 1 protocol callback, 2 sample records, 3 recovery callback
++    bool drawn = false;  // true when a fresh random word was drawn for this round
++    size_t width = 0;  // requested word width in bits (spec §6 word_len; leading zeros included)
++    Bits word;
++    std::vector<int> observed;
++};
++struct ShotCapture {
++    std::vector<int64_t> noise_selected;
++    Bits sector_coordinates;
++    std::vector<ShotRound> rounds;
++    Bits frame_x, frame_z;  // final causal frame, redundant cross-check for replay
++    Scalar sampled_mass{1};  // meaningful when the exact marginal path ran
++    size_t contradictions = 0;
++    // bc.selmany2 gate-1 diagnostics: the final session/committed state the
++    // native history query consumed (filled when evaluation runs).
++    Bits session_base, session_actual_closed;
++    int session_constant = 0;
++    std::vector<int> session_quadratic_linear, session_common;
++    std::vector<Bits> session_quadratic_upper, committed_events;
++    std::vector<int> committed_outcomes, committed_rhs;
++    size_t session_geometry_updates = 0, session_geometry_reuses = 0;
++};
++struct ShotReplay {
++    std::vector<int64_t> noise_selected;
++    FileFraction noise_weight{Integer(1)};
++    std::optional<std::pair<double, int64_t>> noise_scientific;
++    Bits sector_coordinates;
++    std::vector<ShotRound> rounds;
++    mutable size_t round_index = 0;  // consumption cursor of one replay pass
++};
+ struct CompiledExperiment {
+     // One thread at a time uses a compiled experiment; nested use on that thread
+     // (a decoder calling back into the same task) is allowed. Language bindings
+@@ -437,9 +475,11 @@ public:
+         }
+         limits = std::move(updated);
+     }
+-    ActualNoise draw(const ExecutionHooks& hooks) const {
++    ActualNoise draw(const ExecutionHooks& hooks, std::vector<int64_t>* captured = nullptr) const {
+         if(noise.categories.empty()) return {};
+-        return noise_actions(noise, draw_noise(noise, hooks.seed(), true, true));
++        auto selected = draw_noise(noise, hooks.seed(), true, true);
++        if(captured) *captured = selected.selected;
++        return noise_actions(noise, selected);
+     }
+     BoundaryResult query(const FileBoundary& engine, const Assignment& assignment, const NamedRows& keep,
+             const NamedRows& events, const std::vector<int>& outcomes, const Bits& x = {}, const Bits& z = {},
+@@ -558,6 +598,9 @@ private:
+         Bits sector;
+         Scalar sampled_mass{1};
+         std::optional<SamplingNetworkSession> session;
++        ShotCapture* capture = nullptr;
++        const ShotReplay* replay = nullptr;
++        int round_kind = 0;
+ 
+         CausalSample(CompiledExperiment& run, const ExecutionHooks& hooks, bool supplied)
+             : run(run), hooks(hooks), supplied(supplied) {}
+@@ -589,16 +632,20 @@ private:
+                 if(result.proposal_denominator)
+                     *result.proposal_denominator = result.proposal_denominator->shift(dimension);
+                 if(dimension) {
+-                    Ket uniform;
+-                    uniform.width = dimension;
+-                    uniform.power = -2 * int64_t(dimension);
+-                    for(size_t j = 0; j < dimension; j++) uniform.columns.push_back(Bits::unit(j));
+-                    uniform.linear.resize(dimension);
+-                    uniform.upper.resize(dimension);
+-                    StabilizerTerms distribution{{Scalar(1), std::move(uniform)}};
+-                    coordinates = hooks.branch ? hooks.branch(distribution, dimension)
+-                                               : sample_boundary(distribution, dimension, hooks.seed());
++                    if(replay) coordinates = replay->sector_coordinates;
++                    else {
++                        Ket uniform;
++                        uniform.width = dimension;
++                        uniform.power = -2 * int64_t(dimension);
++                        for(size_t j = 0; j < dimension; j++) uniform.columns.push_back(Bits::unit(j));
++                        uniform.linear.resize(dimension);
++                        uniform.upper.resize(dimension);
++                        StabilizerTerms distribution{{Scalar(1), std::move(uniform)}};
++                        coordinates = hooks.branch ? hooks.branch(distribution, dimension)
++                                                   : sample_boundary(distribution, dimension, hooks.seed());
++                    }
+                 }
++                if(capture) capture->sector_coordinates = coordinates;
+                 sector = run.sector_support.base ^ xors(run.sector_support.columns, coordinates);
+             }
+         }
+@@ -614,6 +661,13 @@ private:
+             auto request = known.request(expressions);
+             Bits word;
+             ReferenceRows rows;
++            const ShotRound* replayed = nullptr;
++            if(replay) {
++                if(replay->round_index >= replay->rounds.size())
++                    throw std::invalid_argument("bc replay: snapshot ran out of sampled rounds");
++                replayed = &replay->rounds[replay->round_index++];
++            }
++            bool drawn = false;
+             if(!request.pending.empty()) {
+                 const auto& frame = protocol_assignment.frame;
+                 auto reference_network = run.prepare_reference_network(*engine, "sampling");
+@@ -622,8 +676,11 @@ private:
+                 session->committed.synchronize(frame);
+                 auto affine = record_map.affine_values(
+                         request.pending, rows, reference_network->closed.size(), frame, sector);
+-                if(affine) word = *affine;
+-                else if(run.proposal) {
++                if(affine) {
++                    word = *affine;
++                    if(replayed && (replayed->drawn || replayed->word != *affine))
++                        throw std::invalid_argument("bc replay: affine round mismatch");
++                } else if(run.proposal) {
+                     run.context.check(run.limits);
+                     auto tick = std::chrono::steady_clock::now();
+                     auto support = session->support_committed(frame, rows);
+@@ -639,10 +696,17 @@ private:
+                         support.linear.resize(dimension);
+                         support.upper.resize(dimension);
+                         support.power = -2 * int64_t(dimension);
+-                        StabilizerTerms uniform{{Scalar(1), std::move(support)}};
+-                        word = hooks.branch ? hooks.branch(uniform, request.pending.size())
+-                                            : sample_boundary(uniform, request.pending.size(), hooks.seed());
+-                    }
++                        drawn = true;
++                        if(replayed) {
++                            if(!replayed->drawn) throw std::invalid_argument("bc replay: missing sampled word");
++                            word = replayed->word;
++                        } else {
++                            StabilizerTerms uniform{{Scalar(1), std::move(support)}};
++                            word = hooks.branch ? hooks.branch(uniform, request.pending.size())
++                                                : sample_boundary(uniform, request.pending.size(), hooks.seed());
++                        }
++                    } else if(replayed && replayed->drawn)
++                        throw std::invalid_argument("bc replay: unexpected sampled word");
+                 } else {
+                     run.context.check(run.limits);
+                     run.context.queries++;
+@@ -651,12 +715,18 @@ private:
+                     run.context.reference_network_evaluations["sampling"]++;
+                     run.context.kernel_seconds +=
+                             std::chrono::duration<double>(std::chrono::steady_clock::now() - tick).count();
+-                    if(hooks.branch) {
++                    drawn = true;
++                    if(replayed) {
++                        if(!replayed->drawn) throw std::invalid_argument("bc replay: missing sampled word");
++                        word = replayed->word;
++                        sampled_mass = ProbabilityMarginal{marginal.terms, request.pending.size()}.value(word);
++                    } else if(hooks.branch) {
+                         word = hooks.branch(marginal.terms, request.pending.size());
+                         sampled_mass = ProbabilityMarginal{marginal.terms, request.pending.size()}.value(word);
+                     } else word = sample_boundary(marginal.terms, request.pending.size(), hooks.seed(), &sampled_mass);
+                 }
+-            }
++            } else if(replayed && replayed->drawn)
++                throw std::invalid_argument("bc replay: unexpected sampled word");
+             size_t before = known.rows.size();
+             auto observed = known.observe(request, word);
+             // observe retains a subsequence of pending (dependent observations
+@@ -674,6 +744,7 @@ private:
+                     known_coordinates.labels.push_back(std::move(rows.labels[j]));
+                     next++;
+                 }
++            if(capture) capture->rounds.push_back({round_kind, drawn, request.pending.size(), word, observed});
+             return observed;
+         }
+         std::vector<int> invoke(const std::string& stage, size_t index, const std::vector<int>& bits, size_t count) {
+@@ -721,13 +792,15 @@ private:
+                         (callback == metadata.callbacks.size() ||
+                                 metadata.conditional_noise[conditional].instruction <
+                                         metadata.callbacks[callback].instruction)) {
+-                    const auto& call = metadata.conditional_noise[conditional++];
+-                    if(!inputs({expression(call.guard)}, stage).at(0)) continue;
+-                    apply_conditional_noise(call);
+-                } else {
+-                    size_t j = callback++;
+-                    const auto& call = metadata.callbacks[j];
+-                    std::vector<std::pair<Bits, int>> expressions;
++                const auto& call = metadata.conditional_noise[conditional++];
++                round_kind = 0;
++                if(!inputs({expression(call.guard)}, stage).at(0)) continue;
++                apply_conditional_noise(call);
++            } else {
++                size_t j = callback++;
++                const auto& call = metadata.callbacks[j];
++                round_kind = stage == "protocol" ? 1 : 3;
++                std::vector<std::pair<Bits, int>> expressions;
+                     for(const auto& input : call.inputs) expressions.push_back(expression(input));
+                     auto bits = inputs(expressions, stage), out = invoke(stage, j, bits, call.outputs.size());
+                     if(stage == "protocol") result.decoder_calls++;
+@@ -744,19 +817,24 @@ private:
+                 }
+             }
+         }
+-        HistoryResult finish() {
++        HistoryResult finish(bool skip_evaluation = false) {
+             controllers(run.source.controls, values, "protocol", 0);
+             if(!run.task.boundaries.sample_records.empty()) {
+                 std::vector<std::pair<Bits, int>> expressions;
++                round_kind = 2;
+                 for(auto r : run.task.boundaries.sample_records) expressions.push_back({Bits::unit(r), 0});
+                 result.samples = inputs(expressions, "protocol");
+             }
+             if(run.source.recovery)
+                 controllers(
+                         *run.source.recovery_controls, recovery_values, "recovery", run.source.protocol.num_records);
+-            result.masses = run.evaluate(result.noise, values, recovery_values, {}, known.values, sector,
+-                    session ? &*session : nullptr, &known.rows, &known_coordinates, &protocol_assignment.frame, nullptr,
+-                    run.proposal ? nullptr : &sampled_mass);
++            // bc.selmany2: skip_evaluation leaves the causal timeline, controller
++            // invocations, RNG consumption and every recorded diagnostic intact;
++            // only the closing exact query family is not evaluated.
++            if(!skip_evaluation)
++                result.masses = run.evaluate(result.noise, values, recovery_values, {}, known.values, sector,
++                        session ? &*session : nullptr, &known.rows, &known_coordinates, &protocol_assignment.frame,
++                        nullptr, run.proposal ? nullptr : &sampled_mass);
+             if(session) {
+                 run.context.support_geometry_updates += session->geometry_updates;
+                 run.context.support_geometry_reuses += session->geometry_reuses;
+@@ -765,18 +843,48 @@ private:
+                 run.context.reference_network_resource_constructions += session->resource_constructions;
+                 run.context.reference_network_coordinate_constructions += session->coordinate_constructions;
+             }
++            if(capture) {
++                capture->frame_x = protocol_assignment.frame.x;
++                capture->frame_z = protocol_assignment.frame.z;
++                capture->sampled_mass = sampled_mass;
++                capture->contradictions = session ? session->committed.contradictions : 0;
++                if(session) {  // bc.selmany2 gate-1 diagnostics
++                    capture->session_base = session->base;
++                    capture->session_constant = session->constant;
++                    capture->session_quadratic_linear = session->quadratic.linear;
++                    capture->session_quadratic_upper = session->quadratic.upper;
++                    capture->session_common = session->common.exponents;
++                    capture->session_actual_closed = session->committed.actual_closed;
++                    capture->committed_events = session->committed.boundary.events;
++                    capture->committed_outcomes = session->committed.boundary.outcomes;
++                    capture->committed_rhs = session->committed.rhs;
++                    capture->session_geometry_updates = session->geometry_updates;
++                    capture->session_geometry_reuses = session->geometry_reuses;
++                }
++            }
+             result.sampled_parities = known.rows.size();
+             return std::move(result);
+         }
+     };
+ 
+ public:
+-    HistoryResult sample(const ExecutionHooks& hooks, std::optional<ActualNoise> supplied = {}) {
++    HistoryResult sample(const ExecutionHooks& hooks, std::optional<ActualNoise> supplied = {},
++            ShotCapture* capture = nullptr, const ShotReplay* replay = nullptr, bool skip_evaluation = false) {
+         if(!complete) prepare();
++        if(capture || replay) {
++            if(!source.guarded_ids.empty() || !source.controls.conditional_noise.empty() ||
++                    (source.recovery_controls && !source.recovery_controls->conditional_noise.empty()))
++                throw std::invalid_argument(
++                        "bc capture/replay supports circuits with unconditional noise only "
++                        "(QUERY_EXPORT_SPEC.md §6)");
++        }
+         CausalSample draw_state(*this, hooks, bool(supplied));
+-        draw_state.result.noise = supplied ? std::move(*supplied) : draw(hooks);
++        draw_state.capture = capture;
++        draw_state.replay = replay;
++        draw_state.result.noise = supplied ? std::move(*supplied)
++                                           : draw(hooks, capture ? &capture->noise_selected : nullptr);
+         draw_state.initialize();
+-        return draw_state.finish();
++        return draw_state.finish(skip_evaluation);
+     }
+ };
+ } // namespace magic_native
+diff --git a/pyproject.toml b/pyproject.toml
+index c749a49..360a627 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
+ 
+ [project]
+ name = "magna-quantum"
+-version = "0.1.0+bc.selmany1"
++version = "0.1.0+bc.selmany2.1"
+ description = "magna: Magic-state-factory Assessment via Global Network Algebra"
+ readme = "docs/software/index.md"
+ license = "MPL-2.0"

@@ -1,0 +1,449 @@
+--- a/src_cpp/osd.hpp
++++ b/src_cpp/osd.hpp
+@@ -6,6 +6,18 @@
+ #include <iterator>
+ #include <cmath> 
+ #include <limits>
++#include <algorithm>
++#include <cstdint>
++
++// ---- bc.osdcs1 PATCH: size threshold of the exact fast OSD-CS paths ----
++// The fast paths (dense Gauss-Jordan for consistent syndromes, incremental candidates for inconsistent ones) are
++// enabled only when m*n <= LDPC_BC_OSDCS_FAST_MAX_MN (decided once in osd_setup). Larger matrices run the
++// unmodified upstream code, candidate strings included. Default 2^26 = 67,108,864 (dense [H|s] <= 8 MiB,
++// incremental bitsets <= 24 MiB); the project's sector matrices are <= 303 x 4164 = 1,261,692. Override with
++// -DLDPC_BC_OSDCS_FAST_MAX_MN=<value> (0 disables the fast paths entirely).
++#ifndef LDPC_BC_OSDCS_FAST_MAX_MN
++#define LDPC_BC_OSDCS_FAST_MAX_MN (67108864LL)
++#endif
+ 
+ #include "bp.hpp"
+ #include "sort.hpp"
+@@ -35,6 +47,18 @@
+         std::vector<std::vector<uint8_t>> osd_candidate_strings;
+         std::vector<int> column_ordering;
+         ldpc::gf2sparse_linalg::RowReduce<ldpc::bp::BpEntry>* LuDecomposition;
++
++        // ---- bc.osdcs1 PATCH: implicit OSD-CS candidate list ----
++        // cs_virtual == true means osd_setup did NOT materialise osd_candidate_strings for COMBINATION_SWEEP; the
++        // list it would have built is fully described by (cs_k, cs_order): k unit strings e_0..e_{k-1}, then
++        // e_i + e_j for 0 <= i < j < cs_order, in that order. (osd_order/osd_method setters in the Python layer do
++        // not re-run osd_setup, so the setup-time values -- not the current ones -- define the list, exactly as the
++        // stored strings did upstream.)
++        bool cs_virtual = false;
++        int cs_k = 0;
++        int cs_order = 0;
++        std::vector<uint64_t> dz_rows;
++        // ---- END bc.osdcs1 PATCH ----
+         
+         OsdDecoder(
+             ldpc::bp::BpSparse& parity_check_matrix,
+@@ -59,6 +83,7 @@
+         int osd_setup(){
+ 
+             this->osd_candidate_strings.clear();
++            this->cs_virtual = false;  // bc.osdcs1 PATCH
+             
+             if(this->osd_method == OSD_OFF) return 0;
+ 
+@@ -79,6 +104,18 @@
+                 }
+             }
+ 
++            // ---- bc.osdcs1 PATCH: keep the CS candidate list implicit when the fast paths apply ----
++            // Conditions: 0 < osd_order <= k (upstream writes out of bounds for osd_order > k -- that case stays on
++            // the untouched upstream code) and m*n <= LDPC_BC_OSDCS_FAST_MAX_MN. Saves k*(k + C(order,2)) bytes.
++            if(this->osd_method == COMBINATION_SWEEP && this->osd_order > 0 && this->osd_order <= this->k
++               && (long long)this->pcm.m * (long long)this->pcm.n <= (long long)LDPC_BC_OSDCS_FAST_MAX_MN){
++                this->cs_virtual = true;
++                this->cs_k = this->k;
++                this->cs_order = this->osd_order;
++                return 1;
++            }
++            // ---- END bc.osdcs1 PATCH ----
++
+             if(this->osd_method == COMBINATION_SWEEP){
+                 for(int i=0; i<k; i++) {
+                     std::vector<uint8_t> osd_candidate;
+@@ -102,6 +139,281 @@
+             return 1;
+         }
+ 
++        // ======================================================================================================
++        // ---- bc.osdcs1 PATCH: exact fast OSD-CS (B: dense path, C: inconsistent-syndrome fallback) ----
++        // Reference semantics (upstream decode, COMBINATION_SWEEP): with column_ordering fixed by the sort,
++        //   rref(false, true, column_ordering) pivots greedily along column_ordering: position j becomes a pivot
++        //   iff column column_ordering[j] is GF(2)-independent of the earlier pivot columns; it stops at
++        //   rank == min(m, n). OSD-0 = lu_solve(s) (zero on non-pivots). Candidate c (unit string e_t, or e_i+e_j
++        //   for i<j<order; t indexes the non-pivot columns in rref order = ascending permuted position) gives
++        //   x = lu_solve(s ^ H[:,np_c]) on the pivots plus the candidate bits on the non-pivots; its weight is
++        //   sum_{i ascending, x_i = 1} log(1/p_i); osdw <- x iff weight < current minimum (strict), candidates in
++        //   list order.
++        // Exactness of B (consistent s, i.e. s in the column space of H):
++        //   * The pivot set depends only on the column order (greedy basis), not on which rows rref picks, so
++        //     dense Gauss-Jordan along the same order finds the same pivot set and the same non-pivot order.
++        //   * For consistent s the pivot columns are independent and span s ^ H[:,np_c], so lu_solve returns THE
++        //     unique solution supported on the pivots; Gauss-Jordan on [H_perm | s] returns the same vector:
++        //     x_piv = x0_piv ^ (reduced column of each selected non-pivot).
++        //   * Weights are re-summed with identical terms (the same log(1/p_i) expression, computed once per
++        //     decode) in the identical ascending column order, so they are the same doubles; the strict '<'
++        //     update and the candidate order are unchanged. The early exit (stop summing once the partial sum is
++        //     not < current minimum) is only used when every term is >= 0 (no NaN), where IEEE addition of a
++        //     non-negative term never decreases the sum, so it cannot change any comparison outcome.
++        //   B returns false (nothing touched besides scratch) when s is inconsistent -- there lu_solve's output
++        //   depends on rref's row choices -- or when the rank disagrees with the setup-time k.
++        // C (inconsistent s): run the upstream rref + lu_solve for OSD-0 unchanged, then incremental_cs_sweep:
++        //   lu_solve is GF(2)-linear in its right-hand side (x, b zero-initialised, XOR only), so for every
++        //   candidate x_piv = x0_piv ^ XOR_{t in c} R_t with R_t = lu_solve(H[:,np_t]); all R_t are obtained at
++        //   once by replaying lu_solve's forward/backward substitution loops on bitsets over t (non-pivot columns
++        //   skipped in the backward pass, which is what upstream's removal of their U entries does). Weights and
++        //   updates as in B. If the rank disagrees with the setup-time k (cannot happen for an unmodified pcm),
++        //   the explicit candidate list is materialised and the upstream path runs.
++        // OSD_E / OSD_0 / osd_order == 0 / osd_order > k / matrices above LDPC_BC_OSDCS_FAST_MAX_MN never reach
++        // this code (cs_virtual is false for them).
++        // ======================================================================================================
++
++        // Rebuild exactly the list upstream osd_setup would have stored for (cs_k, cs_order).
++        void materialize_cs_strings() {
++            this->osd_candidate_strings.clear();
++            for(int i=0; i<this->cs_k; i++) {
++                std::vector<uint8_t> osd_candidate;
++                osd_candidate.resize(this->cs_k,0);
++                osd_candidate[i]=1;
++                this->osd_candidate_strings.push_back(osd_candidate);
++            }
++            for(int i = 0; i<this->cs_order;i++){
++                for(int j = 0; j<this->cs_order; j++){
++                    if(j<=i) continue;
++                    std::vector<uint8_t> osd_candidate;
++                    osd_candidate.resize(this->cs_k,0);
++                    osd_candidate[i]=1;
++                    osd_candidate[j]=1;
++                    this->osd_candidate_strings.push_back(osd_candidate);
++                }
++            }
++            this->cs_virtual = false;
++        }
++
++        // log(1/p_i), the exact term upstream adds; monotone == every term >= 0 (no NaN, no negative).
++        void cs_weights(std::vector<double>& wt, bool& monotone) {
++            const int n = this->pcm.n;
++            wt.resize(n);
++            monotone = true;
++            for (int i = 0; i < n; i++) {
++                wt[i] = log(1/this->channel_probabilities[i]);
++                if (!(wt[i] >= 0)) monotone = false;
++            }
++        }
++
++        // B: consistent syndromes. Returns false (osd0/osdw untouched) when s is inconsistent or rank != cs_k.
++        bool dense_cs_decode(std::vector<uint8_t>& syndrome) {
++            const int n = this->pcm.n, m = this->pcm.m;
++            const int Wn = (n + 1 + 63) / 64;            // bit n holds the augmented syndrome
++            const int SB = n;
++            this->dz_rows.assign((size_t)m * (size_t)Wn, 0);
++            uint64_t* A = this->dz_rows.data();
++            for (int j = 0; j < n; j++) {
++                const int c = this->column_ordering[j];
++                for (auto& e: this->pcm.iterate_column(c)) A[(size_t)e.row_index * Wn + (j >> 6)] ^= (uint64_t)1 << (j & 63);
++            }
++            for (int i = 0; i < m; i++) if (syndrome[i]) A[(size_t)i * Wn + (SB >> 6)] ^= (uint64_t)1 << (SB & 63);
++            std::vector<int> row_of(m);                   // physical row of logical row i
++            for (int i = 0; i < m; i++) row_of[i] = i;
++            std::vector<int> piv_j;                        // permuted position of the ri-th pivot
++            const int max_rank = std::min(m, n);
++            int r = 0;
++            for (int j = 0; j < n && r < max_rank; j++) {
++                const int w0 = j >> 6;
++                const uint64_t mask = (uint64_t)1 << (j & 63);
++                int p = -1;
++                for (int i = r; i < m; i++) if (A[(size_t)row_of[i] * Wn + w0] & mask) { p = i; break; }
++                if (p < 0) continue;
++                std::swap(row_of[p], row_of[r]);
++                const uint64_t* pr = &A[(size_t)row_of[r] * Wn];
++                for (int i = 0; i < m; i++) {
++                    if (i == r) continue;
++                    uint64_t* q = &A[(size_t)row_of[i] * Wn];
++                    if (q[w0] & mask) for (int w = w0; w < Wn; w++) q[w] ^= pr[w];
++                }
++                piv_j.push_back(j);
++                r++;
++            }
++            for (int i = r; i < m; i++) if ((A[(size_t)row_of[i] * Wn + (SB >> 6)] >> (SB & 63)) & 1) return false;  // inconsistent
++            const int kk = n - r;
++            if (kk != this->cs_k || this->cs_order > kk) return false;
++
++            std::vector<int> pivcol(r);                    // original column of pivot ri
++            std::vector<char> is_piv(n, 0);
++            for (int ri = 0; ri < r; ri++) { pivcol[ri] = this->column_ordering[piv_j[ri]]; is_piv[piv_j[ri]] = 1; }
++            std::vector<int> npj; npj.reserve(kk);         // permuted positions of the non-pivots, rref order
++            for (int j = 0; j < n; j++) if (!is_piv[j]) npj.push_back(j);
++            // OSD-0
++            std::vector<uint8_t> x0(n, 0), x0s(r);
++            for (int ri = 0; ri < r; ri++) {
++                x0s[ri] = (uint8_t)((A[(size_t)row_of[ri] * Wn + (SB >> 6)] >> (SB & 63)) & 1);
++                x0[pivcol[ri]] = x0s[ri];
++            }
++            this->osd0_decoding = this->osdw_decoding = x0;
++            std::vector<double> wt;
++            bool monotone;
++            this->cs_weights(wt, monotone);
++            double osd_min_weight = 0;
++            for (int i = 0; i < n; i++) if (x0[i] == 1) osd_min_weight += wt[i];   // same terms, same order
++            std::vector<int> ri_by_col; ri_by_col.reserve(r);                       // pivot rows by original column
++            { std::vector<int> tmp(n, -1); for (int ri = 0; ri < r; ri++) tmp[pivcol[ri]] = ri; for (int i = 0; i < n; i++) if (tmp[i] >= 0) ri_by_col.push_back(tmp[i]); }
++            std::vector<const uint64_t*> rowp(r);
++            for (int ri = 0; ri < r; ri++) rowp[ri] = &A[(size_t)row_of[ri] * Wn];
++            auto eval = [&](int ta, int tb, double& out_w) -> bool {
++                const int ja = npj[ta], jb = tb >= 0 ? npj[tb] : -1;
++                const int ca = this->column_ordering[ja];
++                const int cb = tb >= 0 ? this->column_ordering[jb] : n;
++                const int c1 = std::min(ca, cb), c2 = std::max(ca, cb);   // c2 == n for unit candidates
++                const int wa = ja >> 6, sa = ja & 63;
++                const int wb = jb >= 0 ? (jb >> 6) : 0, sb = jb >= 0 ? (jb & 63) : 0;
++                double w = 0;
++                int q = 0;
++                for (int s_i = 0; s_i <= r; s_i++) {
++                    const int col = s_i < r ? pivcol[ri_by_col[s_i]] : n;
++                    while (q < 2) { const int c = q == 0 ? c1 : c2; if (c < col) { if (c < n) w += wt[c]; q++; } else break; }
++                    if (s_i == r) break;
++                    const int ri = ri_by_col[s_i];
++                    const uint64_t* rp = rowp[ri];
++                    uint8_t v = x0s[ri] ^ (uint8_t)((rp[wa] >> sa) & 1);
++                    if (jb >= 0) v ^= (uint8_t)((rp[wb] >> sb) & 1);
++                    if (v) { w += wt[col]; if (monotone && !(w < osd_min_weight)) return false; }
++                }
++                out_w = w;
++                return w < osd_min_weight;
++            };
++            auto build = [&](int ta, int tb) {
++                std::vector<uint8_t> sol(n, 0);
++                const int ja = npj[ta], jb = tb >= 0 ? npj[tb] : -1;
++                for (int ri = 0; ri < r; ri++) {
++                    uint8_t v = x0s[ri] ^ (uint8_t)((rowp[ri][ja >> 6] >> (ja & 63)) & 1);
++                    if (jb >= 0) v ^= (uint8_t)((rowp[ri][jb >> 6] >> (jb & 63)) & 1);
++                    sol[pivcol[ri]] = v;
++                }
++                sol[this->column_ordering[ja]] = 1;
++                if (jb >= 0) sol[this->column_ordering[jb]] = 1;
++                this->osdw_decoding = sol;
++            };
++            double cw;
++            for (int t = 0; t < kk; t++) if (eval(t, -1, cw)) { osd_min_weight = cw; build(t, -1); }
++            for (int i = 0; i < this->cs_order; i++)
++                for (int j = i + 1; j < this->cs_order; j++)
++                    if (eval(i, j, cw)) { osd_min_weight = cw; build(i, j); }
++            return true;
++        }
++
++        // C: upstream rref + lu_solve OSD-0, then the incremental candidate sweep.
++        std::vector<uint8_t>& cs_fallback_decode(std::vector<uint8_t>& syndrome, std::vector<double>& log_prob_ratios) {
++            //row reduce the matrix according to the new column ordering (upstream, unchanged)
++            this->LuDecomposition->rref(false,true,this->column_ordering);
++            // find the OSD0 solution (upstream, unchanged)
++            this->osd0_decoding = this->osdw_decoding = LuDecomposition->lu_solve(syndrome);
++            double osd_min_weight=0;
++            for(int i=0; i<this->pcm.n; i++){
++                if(this->osd0_decoding[i]==1){
++                    osd_min_weight+=log(1/this->channel_probabilities[i]);
++                }
++            }
++            if (this->pcm.n - this->LuDecomposition->rank != this->cs_k || this->cs_order > this->cs_k) {
++                // unreachable for an unmodified pcm; reproduce upstream literally (same sort -> same ordering)
++                this->materialize_cs_strings();
++                return this->decode(syndrome, log_prob_ratios);
++            }
++            this->incremental_cs_sweep(syndrome, osd_min_weight);
++            return this->osdw_decoding;
++        }
++
++        void incremental_cs_sweep(std::vector<uint8_t>& syndrome, double osd_min_weight) {
++            auto* LU = this->LuDecomposition;
++            const int n = this->pcm.n;
++            const int r = LU->rank;
++            const int kk = n - r;
++            const int W = (kk + 63) / 64;
++            std::vector<int> npc(kk);                       // non-pivot columns, upstream order
++            for (int t = 0; t < kk; t++) npc[t] = LU->cols[r + t];
++            // Y[row] = bitset over t of H[row, npc[t]]
++            std::vector<uint64_t> Y((size_t)this->pcm.m * W, 0), B((size_t)std::max(r, 1) * W, 0), X((size_t)std::max(r, 1) * W, 0);
++            for (int t = 0; t < kk; t++)
++                for (auto& e: this->pcm.iterate_column(npc[t])) Y[(size_t)e.row_index * W + (t >> 6)] ^= (uint64_t)1 << (t & 63);
++            std::vector<uint64_t> acc(W);
++            // forward substitution, same loop as lu_solve: b[ri] = XOR_{e in L row ri} b[e.col] ^ y[rows[ri]]
++            for (int ri = 0; ri < r; ri++) {
++                std::fill(acc.begin(), acc.end(), 0);
++                for (auto& e: LU->L.iterate_row(ri)) {
++                    const uint64_t* src = &B[(size_t)e.col_index * W];
++                    for (int w = 0; w < W; w++) acc[w] ^= src[w];
++                }
++                const uint64_t* y = &Y[(size_t)LU->rows[ri] * W];
++                uint64_t* dst = &B[(size_t)ri * W];
++                for (int w = 0; w < W; w++) dst[w] = acc[w] ^ y[w];
++            }
++            // backward substitution: x[cols[ri]] = XOR_{e in U row ri, e pivot} x[e.col] ^ b[ri]
++            for (int ri = r - 1; ri >= 0; ri--) {
++                std::fill(acc.begin(), acc.end(), 0);
++                for (auto& e: LU->U.iterate_row(ri)) {
++                    const int slot = LU->inv_cols[e.col_index];
++                    if (slot >= r) continue;                 // non-pivot column (upstream removed these U entries)
++                    const uint64_t* src = &X[(size_t)slot * W];
++                    for (int w = 0; w < W; w++) acc[w] ^= src[w];
++                }
++                const uint64_t* b = &B[(size_t)ri * W];
++                uint64_t* dst = &X[(size_t)ri * W];
++                for (int w = 0; w < W; w++) dst[w] = acc[w] ^ b[w];
++            }
++            std::vector<double> wt;
++            bool monotone;
++            this->cs_weights(wt, monotone);
++            std::vector<int> slot_by_col(r);                 // pivot slots sorted by column index
++            {
++                std::vector<int> tmp(n, -1);
++                for (int s = 0; s < r; s++) tmp[LU->cols[s]] = s;
++                int q = 0;
++                for (int i = 0; i < n; i++) if (tmp[i] >= 0) slot_by_col[q++] = tmp[i];
++            }
++            std::vector<uint8_t> x0s(r);
++            for (int s = 0; s < r; s++) x0s[s] = this->osd0_decoding[LU->cols[s]];
++            auto bit = [&](int s, int t) -> uint8_t { return (uint8_t)((X[(size_t)s * W + (t >> 6)] >> (t & 63)) & 1); };
++            auto eval = [&](int ta, int tb, double& out_w) -> bool {
++                const int ca = npc[ta];
++                const int cb = tb >= 0 ? npc[tb] : n;
++                const int c1 = std::min(ca, cb), c2 = std::max(ca, cb);   // c2 == n for unit candidates
++                double w = 0;
++                int q = 0;
++                for (int s_i = 0; s_i <= r; s_i++) {
++                    const int col = s_i < r ? LU->cols[slot_by_col[s_i]] : n;
++                    while (q < 2) { const int c = q == 0 ? c1 : c2; if (c < col) { if (c < n) w += wt[c]; q++; } else break; }
++                    if (s_i == r) break;
++                    const int s = slot_by_col[s_i];
++                    uint8_t v = x0s[s] ^ bit(s, ta);
++                    if (tb >= 0) v ^= bit(s, tb);
++                    if (v) { w += wt[col]; if (monotone && !(w < osd_min_weight)) return false; }
++                }
++                out_w = w;
++                return w < osd_min_weight;
++            };
++            auto build = [&](int ta, int tb) {
++                std::vector<uint8_t> sol(n, 0);
++                for (int s = 0; s < r; s++) {
++                    uint8_t v = x0s[s] ^ bit(s, ta);
++                    if (tb >= 0) v ^= bit(s, tb);
++                    sol[LU->cols[s]] = v;
++                }
++                sol[npc[ta]] = 1;
++                if (tb >= 0) sol[npc[tb]] = 1;
++                this->osdw_decoding = sol;
++            };
++            double cw;
++            for (int t = 0; t < kk; t++) if (eval(t, -1, cw)) { osd_min_weight = cw; build(t, -1); }
++            for (int i = 0; i < this->cs_order; i++)
++                for (int j = i + 1; j < this->cs_order; j++)
++                    if (eval(i, j, cw)) { osd_min_weight = cw; build(i, j); }
++        }
++        // ---- END bc.osdcs1 PATCH ----
++
+         ~OsdDecoder(){
+             delete this->LuDecomposition;
+         };
+@@ -116,6 +428,15 @@
+                 return this->osd0_decoding;
+             }
+ 
++            // ---- bc.osdcs1 PATCH: exact fast OSD-CS (only when osd_setup kept the candidate list implicit) ----
++            //   consistent syndrome   -> B: dense_cs_decode (dense Gauss-Jordan on [H_perm | s])
++            //   inconsistent syndrome -> C: upstream rref + lu_solve for OSD-0, then incremental_cs_sweep
++            if(this->cs_virtual){
++                if(this->dense_cs_decode(syndrome)) return this->osdw_decoding;
++                return this->cs_fallback_decode(syndrome, log_prob_ratios);
++            }
++            // ---- END bc.osdcs1 PATCH ----
++
+             //row reduce the matrix according to the new column ordering
+             this->LuDecomposition->rref(false,true,this->column_ordering);
+ 
+--- a/src_cpp/sort.hpp
++++ b/src_cpp/sort.hpp
+@@ -5,6 +5,7 @@
+ #include <cstdlib>
+ #include <cstring>
+ #include <cmath>
++#include <vector>
+ 
+ namespace ldpc::sort {
+     struct str {
+@@ -45,21 +46,55 @@
+     }
+ 
+ 
++    // ---- bc.osdcs1 PATCH: libc-independent stable sort (replaces glibc qsort) ----
++    // Upstream called qsort(objects, N, 16, cmp). On glibc (every released version incl. 2.37-2.39, as long as
++    // the buffer N*16 bytes fits in a quarter of physical memory) qsort is the top-down stable merge sort
++    // msort_with_tmp: split n1 = n/2, n2 = n - n1, sort [0,n1) then [n1,n), merge taking the LEFT element
++    // whenever cmp(left, right) <= 0, copy the left remainder, copy tmp[0, n-n2) back. glibc_msort below is a
++    // step-by-step replica of that routine with the same cmp, so the resulting permutation is identical for every
++    // input -- including NaN soft decisions, for which cmp is not a strict weak ordering and std::stable_sort's
++    // different merge tree (insertion-sorted chunks + bottom-up merges) could disagree. For inputs without NaN
++    // cmp IS a strict weak ordering (with -0.0 == 0.0) and any stable sort, std::stable_sort included, gives the
++    // same unique permutation (ascending value, ties by ascending index). Verified bitwise against glibc 2.39
++    // qsort and std::stable_sort (see _vendor/ldpc_patch/README.md).
++    inline void glibc_msort(str *b, size_t n, str *tmp) {
++        if (n <= 1) {
++            return;
++        }
++        size_t n1 = n / 2;
++        size_t n2 = n - n1;
++        str *b1 = b;
++        str *b2 = b + n1;
++        glibc_msort(b1, n1, tmp);
++        glibc_msort(b2, n2, tmp);
++        str *t = tmp;
++        while (n1 > 0 && n2 > 0) {
++            if (cmp(b1, b2) <= 0) {
++                *t++ = *b1++;
++                --n1;
++            } else {
++                *t++ = *b2++;
++                --n2;
++            }
++        }
++        for (size_t i = 0; i < n1; i++) t[i] = b1[i];
++        for (size_t i = 0; i < n - n2; i++) b[i] = tmp[i];
++    }
++
+     void soft_decision_col_sort(std::vector<double> &soft_decisions, std::vector<int> &cols, int N) {
+-        struct str *objects;
+-        objects = new str[N];
++        if (N <= 0) {
++            return;
++        }
++        std::vector<str> objects(N), tmp(N);
+         for (int i = 0; i < N; i++) {
+             objects[i].value = soft_decisions[i];
+             objects[i].index = i;
+         }
+-        //sort objects array according to value using qsort
+-        qsort(objects, N, sizeof(objects[0]), cmp);
++        glibc_msort(objects.data(), (size_t) N, tmp.data());
+         for (int i = 0; i < N; i++)
+             cols[i] = objects[i].index;
+-
+-        delete[] objects;
+-
+     }
++    // ---- END bc.osdcs1 PATCH ----
+ 
+ 
+ //https://stackoverflow.com/a/36714204
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -25,7 +25,7 @@
+     "sinter>=1.12.0",
+     "pymatching"
+ ]
+-version = "2.4.1"
++version = "2.4.1+bc.osdcs1"
+ 
+ [project.urls]
+ Documentation = "https://software.roffe.eu/ldpc"

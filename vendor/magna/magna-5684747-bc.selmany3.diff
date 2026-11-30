@@ -1,0 +1,424 @@
+diff --git a/core/magna/native/bindings/bc_capture_supplied.hpp b/core/magna/native/bindings/bc_capture_supplied.hpp
+new file mode 100644
+index 0000000..cf08cf2
+--- /dev/null
++++ b/core/magna/native/bindings/bc_capture_supplied.hpp
+@@ -0,0 +1,378 @@
++// bc.selmany3 patch (chain-batch capture, step 1): supplied-draw batch entry
++// with the pipeline's per-shot Philox counter chain rebuilt natively and a
++// zero-frame / frame-injected controller, both under one ExclusiveUse lock.
++// Semantics replicated (gpu_driver/philox_sampler.py): every shot builds a
++// FRESH PhiloxRng(seed, gid); rng call i draws the Philox4x32-10 block with
++// counter (STREAM_RNG + i, 0, gid_lo, gid_hi) and key (seed_lo, seed_hi) and
++// returns its low u64 (o0 | o1 << 32). The call index resets per shot and the
++// per-shot consumption count is data dependent, so the chain is rebuilt per
++// shot exactly like the Python loop constructs one rng per shot
++// (_philox_call_index :421-437, pure-int 10-round block :76-92, u32 wraparound).
++// Each block is STATELESS: the four counter words are rebuilt from (i, gid) on
++// every call. The 10-round update overwrites its working copies, so keeping
++// them as mutated members would silently chain call i's output into call i+1's
++// counter (call 0 still matches; the divergence starts at call 1 — exactly the
++// first bug this replica shipped with, caught by the per-u64 differential).
++// The controller path replaces the registered Python callback (route2 decoder)
++// with either a zero stub (bits all zero, the route2 stub callback shape) or
++// rows read from a flat (count, width) uint8 0/1 buffer — the frame-injection
++// interface reserved for compile_route2_task's controller protocol (full frame
++// injection lands next round). Output = the compact §6 stream of
++// sample_file_execution_capture_many plus the per-shot u64 rng stream, so a
++// CPU differential can prove bit-for-bit equality against per-shot
++// sample_file_execution_capture(PhiloxRng(seed, gid), draw) calls.
++// (<thread>/<atomic> and every conversion helper reach this header through
++// module.hpp's include chain; this file is included inside its anonymous
++// namespace, after bc_capture.hpp.)
++// ---- native Philox4x32-10 counter chain ----
++struct BcPhiloxChain {
++    static constexpr uint32_t STREAM_RNG = 0x52524E47u;  // "RRNG" (PhiloxRng)
++    static constexpr uint32_t M0 = 0xD2511F53u, M1 = 0xCD9E8D57u;
++    static constexpr uint32_t W0 = 0x9E3779B9u, W1 = 0xBB67AE85u;
++    uint32_t k0 = 0, k1 = 0, g2 = 0, g3 = 0;
++    uint32_t calls = 0;  // per-shot call index i, reset by reconstruction
++    BcPhiloxChain(uint64_t seed, uint64_t gid) {
++        k0 = uint32_t(seed & 0xFFFFFFFFull);
++        k1 = uint32_t(seed >> 32);
++        g2 = uint32_t(gid & 0xFFFFFFFFull);
++        g3 = uint32_t(gid >> 32);
++    }
++    uint64_t next() {  // counter (STREAM_RNG + calls, 0, gid_lo, gid_hi)
++        uint32_t c0 = STREAM_RNG + calls;  // u32 wraparound == python & 0xFFFFFFFF
++        uint32_t c1 = 0, c2 = g2, c3 = g3;  // Philox blocks are stateless: the
++        calls++;                            // counter words are rebuilt from (i, gid)
++        uint32_t key0 = k0, key1 = k1;      // every call, never chained (see header note)
++        for(int round = 0; round < 10; round++) {
++            if(round) {  // round 0 bumps nothing, like _philox_block_inner_int
++                key0 += W0;
++                key1 += W1;
++            }
++            uint64_t product0 = uint64_t(c0) * uint64_t(M0);
++            uint64_t product2 = uint64_t(c2) * uint64_t(M1);
++            uint32_t high0 = uint32_t(product0 >> 32), low0 = uint32_t(product0);
++            uint32_t high2 = uint32_t(product2 >> 32), low2 = uint32_t(product2);
++            c0 = high2 ^ c1 ^ key0;
++            c1 = low2;
++            c2 = high0 ^ c3 ^ key1;
++            c3 = low0;
++        }
++        return uint64_t(c0) | (uint64_t(c1) << 32);
++    }
++};
++uint64_t bc_le64(const uint8_t* p) {
++    return uint64_t(p[0]) | (uint64_t(p[1]) << 8) | (uint64_t(p[2]) << 16) | (uint64_t(p[3]) << 24)
++            | (uint64_t(p[4]) << 32) | (uint64_t(p[5]) << 40) | (uint64_t(p[6]) << 48)
++            | (uint64_t(p[7]) << 56);
++}
++// sample_file_execution_capture_many_supplied(handle, seed, gids, draw_offsets,
++// draw_flat, frames, skip_evaluation) -> compact §6 stream (capture_many
++// fields) + rng_word_bytes/rng_offsets/rng_calls + controller_mode +
++// exclusive_use + philox echo.
++//   seed: u64 key of every shot's Philox chain (masked to 64 bits);
++//   gids: count rows of little-endian u64 (the per-shot global shot id);
++//   draw_offsets: count+1 rows of little-endian i64, cumulative cursors into
++//     draw_flat (row s's supplied draw = flat[off[s] .. off[s+1])), strictly
++//     ascending global action indices, untilted plans only;
++//   draw_flat: the supplied global action indices, little-endian i64 rows
++//     (may be empty);
++//   frames: None = zero-frame controller stub, or a flat (count, width) uint8
++//     buffer of 0/1 bytes whose row s is returned by every controller call of
++//     shot s (route2: one call per shot, width = 2*nring);
++//   skip_evaluation: as in sample_file_execution_capture.
++// One ExclusiveUse spans the whole batch ( constructions == 1 ); the output's
++// exclusive_use block carries a per-shot cross-thread probe proving the lock
++// was held during every shot's rng draws, and that it is released on return.
++PyObject* sample_file_execution_capture_many_supplied(PyObject*, PyObject* args) {
++    try {
++        PyObject *cap, *raw_frames;
++        unsigned long long seed_value = 0;
++        Py_buffer gids_buf, offsets_buf, flat_buf;
++        int skip = 0;
++        if(!PyArg_ParseTuple(args, "OKy*y*y*Op", &cap, &seed_value, &gids_buf, &offsets_buf, &flat_buf,
++                    &raw_frames, &skip))
++            return nullptr;
++        struct ReleaseBuffer {
++            Py_buffer* b;
++            ~ReleaseBuffer() { PyBuffer_Release(b); }
++        } release_gid{&gids_buf}, release_off{&offsets_buf}, release_flat{&flat_buf};
++        auto* owner = execution_handle(cap);
++        if(!owner) return nullptr;
++        if(gids_buf.len % 8 || offsets_buf.len % 8 || flat_buf.len % 8)
++            throw std::invalid_argument("supplied buffers must be little-endian 64-bit rows");
++        size_t count = size_t(gids_buf.len / 8);
++        if(offsets_buf.len != Py_ssize_t((count + 1) * 8))
++            throw std::invalid_argument("draw_offsets must hold exactly count+1 rows");
++        const uint8_t* gids = static_cast<const uint8_t*>(gids_buf.buf);
++        const uint8_t* offsets = static_cast<const uint8_t*>(offsets_buf.buf);
++        const uint8_t* flat = static_cast<const uint8_t*>(flat_buf.buf);
++        size_t flat_rows = size_t(flat_buf.len / 8);
++        auto offset_row = [&](size_t s) -> int64_t {
++            auto value = int64_t(bc_le64(offsets + 8 * s));
++            if(value < 0 || value > int64_t(flat_rows))
++                throw std::invalid_argument("draw offset outside the supplied index buffer");
++            return value;
++        };
++        if(offset_row(0) != 0) throw std::invalid_argument("draw_offsets[0] must be zero");
++        for(size_t s = 0; s < count; s++)
++            if(offset_row(s + 1) < offset_row(s))
++                throw std::invalid_argument("draw offsets must be non-decreasing");
++        std::optional<Py_buffer> frames_hold;
++        const uint8_t* frames_data = nullptr;
++        size_t frame_width = 0;
++        if(raw_frames != Py_None) {
++            if(!count) throw std::invalid_argument("frames require at least one shot");
++            frames_hold.emplace();
++            if(PyObject_GetBuffer(raw_frames, &*frames_hold, PyBUF_CONTIG_RO) < 0) throw PendingPythonError();
++            if(frames_hold->len % Py_ssize_t(count) || frames_hold->len < Py_ssize_t(count))
++                throw std::invalid_argument("frames buffer must be count rows of equal nonzero width");
++            frame_width = size_t(frames_hold->len / Py_ssize_t(count));
++            frames_data = static_cast<const uint8_t*>(frames_hold->buf);
++        }
++        struct ReleaseFrames {
++            std::optional<Py_buffer>* hold;
++            ~ReleaseFrames() {
++                if(hold->has_value()) PyBuffer_Release(&**hold);
++            }
++        } release_frames{&frames_hold};
++        const auto& noise = owner->run->noise;
++        if(!noise.factor_groups.empty() || !noise.factor_powers.empty())
++            throw std::invalid_argument(
++                    "supplied draws require an untilted noise plan (physical sampling)");
++        size_t actions = noise.actions.size();
++        for(size_t j = 0; j < flat_rows; j++) {
++            auto index = int64_t(bc_le64(flat + 8 * j));
++            if(index < 0 || index >= int64_t(actions))
++                throw std::invalid_argument("supplied action index out of range");
++        }
++        std::vector<int64_t> noise_flat;
++        std::vector<int64_t> noise_off{0};
++        std::vector<int64_t> ctrl_flat;
++        std::vector<int64_t> ctrl_off{0}, ctrl_calls;
++        std::vector<Bits> sector;
++        std::vector<int64_t> round_off{0}, round_kind, round_width;
++        std::vector<int64_t> round_drawn;
++        std::vector<std::string> round_words, round_obs, samples;
++        std::vector<Integer> weight_n, weight_d, proposal;
++        std::vector<Scalar> mass;
++        std::vector<std::pair<double, int64_t>> scientific;
++        std::vector<int64_t> contradictions;
++        std::vector<uint64_t> rng_words;
++        std::vector<int64_t> rng_offsets{0}, rng_calls;
++        size_t probe_shots = 0, probe_blocked = 0;
++        auto* run = owner->run.get();
++        {
++            CompiledExperiment::ExclusiveUse use(*owner->run);  // one lock for the whole batch
++            for(size_t s = 0; s < count; s++) {
++                BcPhiloxChain philox(uint64_t(seed_value), bc_le64(gids + 8 * s));
++                bool probed = false;
++                std::vector<std::vector<int>> controller_bits;
++                ExecutionHooks hooks;
++                hooks.seed = [&]() {
++                    if(!probed) {  // mid-shot cross-thread proof the batch lock is held
++                        probed = true;
++                        probe_shots++;
++                        bool blocked = false;
++                        std::thread probe([run, &blocked]() {
++                            try {
++                                CompiledExperiment::ExclusiveUse attempt(*run);
++                            } catch(const std::runtime_error&) { blocked = true; }
++                        });
++                        probe.join();
++                        if(blocked) probe_blocked++;
++                    }
++                    auto value = philox.next();
++                    rng_words.push_back(value);
++                    return value;
++                };
++                hooks.controller = [&](const std::string&, size_t, const std::vector<int>&, size_t width) {
++                    std::vector<int> out(width, 0);
++                    if(frames_data) {
++                        if(width != frame_width)
++                            throw std::invalid_argument("controller output width differs from the frame row width");
++                        for(size_t j = 0; j < width; j++) {
++                            auto bit = frames_data[s * frame_width + j];
++                            if(bit != 0 && bit != 1)
++                                throw std::invalid_argument("frame rows must hold 0/1 bytes");
++                            out[j] = int(bit);
++                        }
++                    }
++                    controller_bits.push_back(out);
++                    return out;
++                };
++                FileNoiseDraw selected;  // the supplied per-shot draw, as in capture's fixed-index path
++                int64_t begin = offset_row(s), end = offset_row(s + 1);
++                selected.selected.reserve(size_t(end - begin));
++                for(int64_t j = begin; j < end; j++) {
++                    auto index = int64_t(bc_le64(flat + 8 * size_t(j)));
++                    if(j > begin && index <= selected.selected.back())
++                        throw std::invalid_argument("draw indices must be strictly ascending");
++                    selected.selected.push_back(index);
++                }
++                selected.scientific_weight = std::pair<double, int64_t>{0.5, 1};
++                ShotCapture capture;
++                capture.noise_selected = selected.selected;
++                auto supplied = noise_actions(noise, selected);
++                auto result = native_work(
++                        [&]() { return owner->run->sample(hooks, supplied, &capture, nullptr, skip != 0); });
++                rng_offsets.push_back(Py_ssize_t(rng_words.size()));
++                rng_calls.push_back(Py_ssize_t(rng_words.size()) - rng_offsets[s]);
++                noise_flat.insert(noise_flat.end(), capture.noise_selected.begin(),
++                        capture.noise_selected.end());
++                noise_off.push_back(Py_ssize_t(noise_flat.size()));
++                for(const auto& bits : controller_bits)
++                    ctrl_flat.insert(ctrl_flat.end(), bits.begin(), bits.end());
++                ctrl_off.push_back(Py_ssize_t(ctrl_flat.size()));
++                ctrl_calls.push_back(Py_ssize_t(controller_bits.size()));
++                sector.push_back(capture.sector_coordinates);
++                for(const auto& round : capture.rounds) {
++                    round_kind.push_back(round.kind);
++                    round_drawn.push_back(round.drawn ? 1 : 0);
++                    round_width.push_back(Py_ssize_t(round.width));
++                    size_t nbytes = (round.width + 7) / 8;  // §6 word_len: fixed width, little-endian
++                    std::string word(nbytes, '\0');
++                    for(size_t j = 0; j < nbytes && j / sizeof(uint64_t) < round.word.w.size(); j++)
++                        word[j] = char(reinterpret_cast<const uint8_t*>(round.word.w.data())[j]);
++                    round_words.push_back(std::move(word));
++                    std::string obs(round.observed.size(), '\0');
++                    for(size_t j = 0; j < round.observed.size(); j++) {
++                        if(round.observed[j] < -128 || round.observed[j] > 127)
++                            throw std::invalid_argument("observed value outside int8 packing range");
++                        obs[j] = char(int8_t(round.observed[j]));
++                    }
++                    round_obs.push_back(std::move(obs));
++                }
++                round_off.push_back(Py_ssize_t(round_words.size()));
++                std::string packed(result.samples.size(), '\0');
++                for(size_t j = 0; j < result.samples.size(); j++) {
++                    if(result.samples[j] < -128 || result.samples[j] > 127)
++                        throw std::invalid_argument("sample value outside int8 packing range");
++                    packed[j] = char(int8_t(result.samples[j]));
++                }
++                samples.push_back(std::move(packed));
++                weight_n.push_back(result.noise.weight.n);
++                weight_d.push_back(result.noise.weight.d);
++                if(result.noise.scientific_weight)
++                    scientific.push_back(*result.noise.scientific_weight);
++                else scientific.push_back({0.0, 0});  // absent marker (mantissa 0)
++                proposal.push_back(result.proposal_denominator ? *result.proposal_denominator : Integer(0));
++                mass.push_back(capture.sampled_mass);
++                contradictions.push_back(Py_ssize_t(capture.contradictions));
++            }
++        }
++        bool released = true;  // the batch lock must be free again on return
++        try {
++            CompiledExperiment::ExclusiveUse after(*owner->run);
++        } catch(...) { released = false; }
++        auto ints64 = [](const std::vector<int64_t>& v) -> PyObject* {
++            PyObject* out = PyList_New(v.size());
++            if(!out) return nullptr;
++            for(size_t j = 0; j < v.size(); j++) {
++                auto* item = PyLong_FromLongLong(v[j]);
++                if(!item) { Py_DECREF(out); return nullptr; }
++                PyList_SET_ITEM(out, j, item);
++            }
++            return out;
++        };
++        auto strings = [](const std::vector<std::string>& v) -> PyObject* {
++            PyObject* out = PyList_New(v.size());
++            if(!out) return nullptr;
++            for(size_t j = 0; j < v.size(); j++) {
++                auto* item = PyBytes_FromStringAndSize(v[j].data(), Py_ssize_t(v[j].size()));
++                if(!item) { Py_DECREF(out); return nullptr; }
++                PyList_SET_ITEM(out, j, item);
++            }
++            return out;
++        };
++        auto bigs = [](const std::vector<Integer>& v) -> PyObject* {
++            PyObject* out = PyList_New(v.size());
++            if(!out) return nullptr;
++            for(size_t j = 0; j < v.size(); j++) {
++                auto* item = output_big(v[j]);
++                if(!item) { Py_DECREF(out); return nullptr; }
++                PyList_SET_ITEM(out, j, item);
++            }
++            return out;
++        };
++        Object sectors(PyList_New(sector.size()));
++        for(size_t j = 0; j < sector.size(); j++) {
++            auto* p = output_bits(sector[j]);
++            if(!p) throw std::bad_alloc();
++            PyList_SET_ITEM(sectors.p, j, p);
++        }
++        Object masses(PyList_New(mass.size()));
++        for(size_t j = 0; j < mass.size(); j++) {
++            Object c(PyTuple_New(4));
++            for(size_t k = 0; k < 4; k++) {
++                auto* p = output_big(mass[j].c[k]);
++                if(!p) throw std::bad_alloc();
++                PyTuple_SET_ITEM(c.p, k, p);
++            }
++            PyObject* entry = Py_BuildValue("(Ol)", c.p, (long)mass[j].power);
++            if(!entry) throw std::bad_alloc();
++            PyList_SET_ITEM(masses.p, j, entry);
++        }
++        Object n_flat(ints64(noise_flat)), n_off(ints64(noise_off));
++        Object c_flat(ints64(ctrl_flat)), c_off(ints64(ctrl_off)), c_calls(ints64(ctrl_calls));
++        Object r_off(ints64(round_off)), r_kind(ints64(round_kind));
++        Object r_drawn(ints64(round_drawn)), r_width(ints64(round_width));
++        Object r_words(strings(round_words)), r_obs(strings(round_obs));
++        Object s_bytes(strings(samples));
++        Object w_n(bigs(weight_n)), w_d(bigs(weight_d)), prop(bigs(proposal));
++        Object contra(ints64(contradictions));
++        std::vector<int64_t> sci_exps(scientific.size());
++        for(size_t j = 0; j < scientific.size(); j++) sci_exps[j] = scientific[j].second;
++        Object sci_mant(PyList_New(scientific.size()));
++        for(size_t j = 0; j < scientific.size(); j++) {
++            auto* m = PyFloat_FromDouble(scientific[j].first);
++            if(!m) throw std::bad_alloc();
++            PyList_SET_ITEM(sci_mant.p, j, m);
++        }
++        Object sci_exp(ints64(sci_exps));
++        std::string rng_bytes(rng_words.size() * 8, '\0');
++        for(size_t j = 0; j < rng_words.size(); j++) {
++            auto* row = reinterpret_cast<uint8_t*>(rng_bytes.data()) + 8 * j;
++            for(size_t k = 0; k < 8; k++) row[k] = uint8_t(rng_words[j] >> (8 * k));
++        }
++        Object rng_stream(PyBytes_FromStringAndSize(rng_bytes.data(), Py_ssize_t(rng_bytes.size())));
++        Object rng_off(ints64(rng_offsets)), rng_count(ints64(rng_calls));
++        Object out(PyDict_New());
++        phase_set(out.p, "format", PyUnicode_FromString("bc.selmany3.capture-many-supplied/1"));
++        phase_set(out.p, "count", PyLong_FromSsize_t(count));
++        phase_set(out.p, "noise_selected", Py_NewRef(n_flat.p));
++        phase_set(out.p, "noise_offsets", Py_NewRef(n_off.p));
++        phase_set(out.p, "controller_bits", Py_NewRef(c_flat.p));
++        phase_set(out.p, "controller_offsets", Py_NewRef(c_off.p));
++        phase_set(out.p, "controller_calls", Py_NewRef(c_calls.p));
++        phase_set(out.p, "sector_coordinates", Py_NewRef(sectors.p));
++        phase_set(out.p, "round_offsets", Py_NewRef(r_off.p));
++        phase_set(out.p, "round_kind", Py_NewRef(r_kind.p));
++        phase_set(out.p, "round_drawn", Py_NewRef(r_drawn.p));
++        phase_set(out.p, "round_width", Py_NewRef(r_width.p));
++        phase_set(out.p, "round_word_bytes", Py_NewRef(r_words.p));
++        phase_set(out.p, "round_obs_bytes", Py_NewRef(r_obs.p));
++        phase_set(out.p, "samples", Py_NewRef(s_bytes.p));
++        phase_set(out.p, "weight_n", Py_NewRef(w_n.p));
++        phase_set(out.p, "weight_d", Py_NewRef(w_d.p));
++        phase_set(out.p, "proposal_denominator", Py_NewRef(prop.p));
++        phase_set(out.p, "contradictions", Py_NewRef(contra.p));
++        phase_set(out.p, "sampled_mass", Py_NewRef(masses.p));
++        phase_set(out.p, "weight_scientific_mantissa", Py_NewRef(sci_mant.p));
++        phase_set(out.p, "weight_scientific_exponent", Py_NewRef(sci_exp.p));
++        phase_set(out.p, "skip_evaluation", PyBool_FromLong(skip));
++        phase_set(out.p, "rng_word_bytes", Py_NewRef(rng_stream.p));
++        phase_set(out.p, "rng_offsets", Py_NewRef(rng_off.p));
++        phase_set(out.p, "rng_calls", Py_NewRef(rng_count.p));
++        phase_set(out.p, "controller_mode",
++                PyUnicode_FromString(frames_data ? "frames" : "zero"));
++        phase_set(out.p, "philox",
++                Py_BuildValue("{s:K,s:I,s:I,s:n}", "seed", seed_value, "stream",
++                        BcPhiloxChain::STREAM_RNG, "rounds", 10u, "key_width", Py_ssize_t(64)));
++        phase_set(out.p, "exclusive_use",
++                Py_BuildValue("{s:n,s:n,s:n,s:O,s:O}", "constructions", Py_ssize_t(1), "probe_shots",
++                        Py_ssize_t(probe_shots), "probe_blocked", Py_ssize_t(probe_blocked), "held_during_batch",
++                        PyBool_FromLong(probe_shots == probe_blocked ? 1 : 0), "released",
++                        PyBool_FromLong(released ? 1 : 0)));
++        Py_INCREF(out.p);
++        return out.p;
++    } catch(...) { return execution_error(); }
++}
+diff --git a/core/magna/native/bindings/bindings.cpp b/core/magna/native/bindings/bindings.cpp
+index e1fb1ea..ee7c285 100644
+--- a/core/magna/native/bindings/bindings.cpp
++++ b/core/magna/native/bindings/bindings.cpp
+@@ -90,6 +90,10 @@ PyMethodDef methods[] = {{"literal_program_layout", literal_program_layout, METH
+                 "magna bc.selmany2 patch: native fault_frame of the engine stage's compiled plan."},
+         {"replay_file_execution_debug", replay_file_execution_debug, METH_VARARGS,
+                 "magna bc.selmany2 patch: replay a captured snapshot and export the final session state."},
++        {"sample_file_execution_capture_many_supplied", sample_file_execution_capture_many_supplied,
++                METH_VARARGS,
++                "magna bc.selmany3 patch: batch capture with supplied draws, native per-shot Philox "
++                "chain and zero-frame/frame-injected controller."},
+         {"make_ideal_target", make_ideal_target, METH_VARARGS, "Own a validated inverse-preparation target."},
+         {"validate_terminal_recovery", validate_terminal_recovery, METH_O, "Validate noiseless terminal recovery."},
+         {"parse_file", parse_file, METH_VARARGS, "Parse and own a source-located circuit and static control graph."},
+diff --git a/core/magna/native/bindings/file_execution_bindings.hpp b/core/magna/native/bindings/file_execution_bindings.hpp
+index a654e46..f2fed33 100644
+--- a/core/magna/native/bindings/file_execution_bindings.hpp
++++ b/core/magna/native/bindings/file_execution_bindings.hpp
+@@ -310,6 +310,7 @@ PyObject* sample_file_execution(PyObject*, PyObject* args) {
+ }
+ #include "sample_selected_many.hpp"
+ #include "bc_capture.hpp"
++#include "bc_capture_supplied.hpp"
+ FileBatch* file_batch_handle(PyObject* cap) {
+     return static_cast<FileBatch*>(PyCapsule_GetPointer(cap, "magic-file-batch-v1"));
+ }
+diff --git a/pyproject.toml b/pyproject.toml
+index 360a627..fcf335c 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
+ 
+ [project]
+ name = "magna-quantum"
+-version = "0.1.0+bc.selmany2.1"
++version = "0.1.0+bc.selmany3"
+ description = "magna: Magic-state-factory Assessment via Global Network Algebra"
+ readme = "docs/software/index.md"
+ license = "MPL-2.0"

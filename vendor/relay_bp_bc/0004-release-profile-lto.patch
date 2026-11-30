@@ -1,0 +1,10 @@
+diff -ruN a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -29,3 +29,6 @@
+ 
+ [profile.release]
+ opt-level = 3
++# [bc_cultivation 0004] whole-program optimisation; no target-cpu flags (portable baseline x86-64).
++lto = "fat"
++codegen-units = 1

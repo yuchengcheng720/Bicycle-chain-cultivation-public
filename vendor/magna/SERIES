@@ -1,0 +1,13 @@
+# magna patch series (apply in this order with `patch -p1` onto upstream itpyi/magna commit
+# 56847478c840395735146ef1e1ccdc3d8aedc10f). Columns: filename, stage, fingerprint kind,
+# fingerprint (prefix match), description. Kind md5/sha256 = hard pre-apply check in
+# prepare_source.sh; the build aborts on a missing file or a mismatching fingerprint.
+# The historical "shotpar" (v4) step is NOT part of this chain: v4 and v5 are sibling patches
+# over the post-c2 tree (v5 = v4 plus one default-flag flip), so they cannot be stacked.
+# The c2 entry is the derived patch whose file headers were rewritten to standard a/ b/ form;
+# see PROVENANCE.md for the original-patch sha256 it is equivalent to.
+magna-5684747-bc.selmany1.diff  selmany1  md5     d00628fb9a7e901a8cf9825b975dc452  sample_selected_many batch entry
+magna-5684747-bc.selmany2.diff  selmany2  md5     985020c4d6fc8986902dbe0d9d66d097  bc_capture single-shot capture
+magna-5684747-bc.selmany3.diff  selmany3  md5     f2180a33d3fcb392a81eb9a836589c9b  capture-many-supplied stream
+devbuild_c2_delta.patch         c2        sha256  ab51f07888a48ecda8c38e6ab71033456086aca2be8dbf1c0ae892fef847584d  capture plumbing rework (derived -p1 form)
+v5.patch                        v5        sha256  511292ba3d7710af24cb06a0d5c7bf69ecf4c08ddd3c3a233c84528e2d72bce1  default flag flip (production core)

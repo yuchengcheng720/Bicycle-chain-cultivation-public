@@ -1,0 +1,245 @@
+diff -ruN a/crates/relay_bp_py/Cargo.toml b/crates/relay_bp_py/Cargo.toml
+--- a/crates/relay_bp_py/Cargo.toml
++++ b/crates/relay_bp_py/Cargo.toml
+@@ -11,12 +11,14 @@
+ 
+ # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+ [lib]
+-name = "_relay_bp"
++name = "_relay_bp_bc"
+ crate-type = ["cdylib"]
+ 
+ [dependencies]
+ relay-bp = {path = "../relay_bp"}
+ ndarray = {workspace = true, features = ["serde"]}
+ numpy = {workspace = true}
+-pyo3 = {workspace = true, features = ["auto-initialize"]}
++# [bc_cultivation 0001] "auto-initialize" dropped: only needed to embed Python in Rust binaries/tests; it makes
++# PyO3 refuse to build against the statically linked CPython of the manylinux images. No effect on the extension.
++pyo3 = {workspace = true}
+ sprs = {workspace = true}
+diff -ruN a/crates/relay_bp_py/src/bp/mod.rs b/crates/relay_bp_py/src/bp/mod.rs
+--- a/crates/relay_bp_py/src/bp/mod.rs
++++ b/crates/relay_bp_py/src/bp/mod.rs
+@@ -7,6 +7,9 @@
+ // Any modifications or derivative works of this code must retain this
+ // copyright notice, and modified files need to carry a notice indicating
+ // that they have been altered from the originals.
++//
++// Modified by bc_cultivation (2026-10-20): Python module renamed _relay_bp -> _relay_bp_bc (patch 0001).
++// See code/decoder_soft_output_filter/_vendor/relay_patch/ in the bc_cultivation repository.
+ 
+ pub mod min_sum;
+ pub mod min_sum_fixed;
+@@ -34,7 +37,7 @@
+ 
+ pub fn init_bp<'py>(_py: Python<'py>, m: &Bound<'py, PyModule>) -> PyResult<()> {
+     // Workaround for https://github.com/PyO3/pyo3/issues/759
+-    let bp_module = PyModule::new(_py, "_relay_bp._bp")?;
++    let bp_module = PyModule::new(_py, "_relay_bp_bc._bp")?;
+ 
+     _bp(_py, &bp_module)?;
+ 
+@@ -42,6 +45,6 @@
+     bp_module.setattr("__name__", "_bp")?;
+     _py.import("sys")?
+         .getattr("modules")?
+-        .set_item("_relay_bp._bp", &bp_module)?;
++        .set_item("_relay_bp_bc._bp", &bp_module)?;
+     Ok(())
+ }
+diff -ruN a/crates/relay_bp_py/src/decoder.rs b/crates/relay_bp_py/src/decoder.rs
+--- a/crates/relay_bp_py/src/decoder.rs
++++ b/crates/relay_bp_py/src/decoder.rs
+@@ -7,6 +7,9 @@
+ // Any modifications or derivative works of this code must retain this
+ // copyright notice, and modified files need to carry a notice indicating
+ // that they have been altered from the originals.
++//
++// Modified by bc_cultivation (2026-10-20): Python module renamed _relay_bp -> _relay_bp_bc (patch 0001).
++// See code/decoder_soft_output_filter/_vendor/relay_patch/ in the bc_cultivation repository.
+ 
+ use pyo3::prelude::*;
+ use pyo3::types::PyAnyMethods;
+@@ -133,7 +136,7 @@
+ 
+ pub fn init_decoder<'py>(_py: Python<'py>, m: &Bound<'py, PyModule>) -> PyResult<()> {
+     // Workaround for https://github.com/PyO3/pyo3/issues/759
+-    let decoder_module = PyModule::new(_py, "_relay_bp._decoder")?;
++    let decoder_module = PyModule::new(_py, "_relay_bp_bc._decoder")?;
+ 
+     _decoder(_py, &decoder_module)?;
+ 
+@@ -141,6 +144,6 @@
+     decoder_module.setattr("__name__", "_decoder")?;
+     _py.import("sys")?
+         .getattr("modules")?
+-        .set_item("_relay_bp._decoder", &decoder_module)?;
++        .set_item("_relay_bp_bc._decoder", &decoder_module)?;
+     Ok(())
+ }
+diff -ruN a/crates/relay_bp_py/src/lib.rs b/crates/relay_bp_py/src/lib.rs
+--- a/crates/relay_bp_py/src/lib.rs
++++ b/crates/relay_bp_py/src/lib.rs
+@@ -7,6 +7,9 @@
+ // Any modifications or derivative works of this code must retain this
+ // copyright notice, and modified files need to carry a notice indicating
+ // that they have been altered from the originals.
++//
++// Modified by bc_cultivation (2026-10-20): Python module renamed _relay_bp -> _relay_bp_bc (patch 0001).
++// See code/decoder_soft_output_filter/_vendor/relay_patch/ in the bc_cultivation repository.
+ 
+ pub mod bp;
+ pub mod decoder;
+@@ -16,7 +19,7 @@
+ 
+ /// A Python module implemented in Rust.
+ #[pymodule]
+-fn _relay_bp<'py>(_py: Python<'py>, m: &Bound<'py, PyModule>) -> PyResult<()> {
++fn _relay_bp_bc<'py>(_py: Python<'py>, m: &Bound<'py, PyModule>) -> PyResult<()> {
+     decoder::init_decoder(_py, m)?;
+     observable_decoder::init_observable_decoder(_py, m)?;
+     bp::init_bp(_py, m)?;
+diff -ruN a/crates/relay_bp_py/src/observable_decoder.rs b/crates/relay_bp_py/src/observable_decoder.rs
+--- a/crates/relay_bp_py/src/observable_decoder.rs
++++ b/crates/relay_bp_py/src/observable_decoder.rs
+@@ -7,6 +7,9 @@
+ // Any modifications or derivative works of this code must retain this
+ // copyright notice, and modified files need to carry a notice indicating
+ // that they have been altered from the originals.
++//
++// Modified by bc_cultivation (2026-10-20): Python module renamed _relay_bp -> _relay_bp_bc (patch 0001).
++// See code/decoder_soft_output_filter/_vendor/relay_patch/ in the bc_cultivation repository.
+ 
+ use std::sync::Arc;
+ 
+@@ -338,7 +341,7 @@
+ 
+ pub fn init_observable_decoder<'py>(_py: Python<'py>, m: &Bound<'py, PyModule>) -> PyResult<()> {
+     // Workaround for https://github.com/PyO3/pyo3/issues/759
+-    let decoder_module = PyModule::new(_py, "_relay_bp._observable_decoder")?;
++    let decoder_module = PyModule::new(_py, "_relay_bp_bc._observable_decoder")?;
+ 
+     _observable_decoder(_py, &decoder_module)?;
+ 
+@@ -346,6 +349,6 @@
+     decoder_module.setattr("__name__", "_observable_decoder")?;
+     _py.import("sys")?
+         .getattr("modules")?
+-        .set_item("_relay_bp._observable_decoder", &decoder_module)?;
++        .set_item("_relay_bp_bc._observable_decoder", &decoder_module)?;
+     Ok(())
+ }
+diff -ruN a/pyproject.toml b/pyproject.toml
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -3,8 +3,8 @@
+ build-backend = "maturin"
+ 
+ [project]
+-name = "relay-bp"
+-description = "Python bindings for the rust implementation of relay belief propagation for qLDPC codes."
++name = "relay-bp-bc"
++description = "relay-bp 0.2.2 renamed to relay_bp_bc (bc_cultivation vendored build: per-row seeded entry, exact-output speedups). Not an official IBM release."
+ readme = "README.md"
+ requires-python = ">=3.8"
+ license = {text = "Apache 2.0"}
+@@ -45,8 +45,8 @@
+     "Programming Language :: Python :: Implementation :: PyPy",
+     "Topic :: Scientific/Engineering",
+ ]
+-# Version is pulled from Cargo.toml
+-dynamic = ["version"]
++# Static version (bc_cultivation vendored build; upstream pulls it from Cargo.toml = 0.2.2)
++version = "0.2.2+bc.fast1"
+ 
+ 
+ dependencies = [
+@@ -54,12 +54,6 @@
+     "scipy",
+ ]
+ 
+-[project.optional-dependencies]
+-stim = [
+-    "stim>=1.15",
+-    "beliefmatching",
+-]
+-
+ [dependency-groups]
+ dev = [
+     "matplotlib",
+@@ -75,8 +69,8 @@
+ 
+ [tool.maturin]
+ python-source = "src"
+-python-packages = ["relay_bp"]
+-module-name = "relay_bp._relay_bp"
++python-packages = ["relay_bp_bc"]
++module-name = "relay_bp_bc._relay_bp_bc"
+ manifest-path = "crates/relay_bp_py/Cargo.toml"
+ features = ["pyo3/extension-module"]
+ profile = "release"
+diff -ruN a/src/relay_bp_bc/bp/__init__.py b/src/relay_bp_bc/bp/__init__.py
+--- a/src/relay_bp_bc/bp/__init__.py
++++ b/src/relay_bp_bc/bp/__init__.py
+@@ -7,6 +7,9 @@
+ # Any modifications or derivative works of this code must retain this
+ # copyright notice, and modified files need to carry a notice indicating
+ # that they have been altered from the originals.
++#
++# Modified by bc_cultivation (2026-10-20): package renamed relay_bp -> relay_bp_bc (patch 0001).
++# See code/decoder_soft_output_filter/_vendor/relay_patch/ in the bc_cultivation repository.
+ """Base imports/exports for relay bp rust bindings."""
+ 
+ from __future__ import annotations
+@@ -25,7 +28,7 @@
+     "MinSumBPDecoderFixed",
+ ]
+ 
+-from .._relay_bp import _bp  # pylint: disable=E0611
++from .._relay_bp_bc import _bp  # pylint: disable=E0611
+ 
+ RelayDecoderF32 = _bp.RelayDecoderF32
+ RelayDecoderF64 = _bp.RelayDecoderF64
+diff -ruN a/src/relay_bp_bc/decoder.py b/src/relay_bp_bc/decoder.py
+--- a/src/relay_bp_bc/decoder.py
++++ b/src/relay_bp_bc/decoder.py
+@@ -7,6 +7,9 @@
+ # Any modifications or derivative works of this code must retain this
+ # copyright notice, and modified files need to carry a notice indicating
+ # that they have been altered from the originals.
++#
++# Modified by bc_cultivation (2026-10-20): package renamed relay_bp -> relay_bp_bc (patch 0001).
++# See code/decoder_soft_output_filter/_vendor/relay_patch/ in the bc_cultivation repository.
+ """Decoder imports from rust bindings."""
+ 
+ from __future__ import annotations
+@@ -15,6 +18,6 @@
+     "DecodeResult",
+ ]
+ 
+-from ._relay_bp import _decoder  # pylint: disable=E0611
++from ._relay_bp_bc import _decoder  # pylint: disable=E0611
+ 
+ DecodeResult = _decoder.DecodeResult
+diff -ruN a/src/relay_bp_bc/observable_decoder.py b/src/relay_bp_bc/observable_decoder.py
+--- a/src/relay_bp_bc/observable_decoder.py
++++ b/src/relay_bp_bc/observable_decoder.py
+@@ -7,13 +7,16 @@
+ # Any modifications or derivative works of this code must retain this
+ # copyright notice, and modified files need to carry a notice indicating
+ # that they have been altered from the originals.
++#
++# Modified by bc_cultivation (2026-10-20): package renamed relay_bp -> relay_bp_bc (patch 0001).
++# See code/decoder_soft_output_filter/_vendor/relay_patch/ in the bc_cultivation repository.
+ """Imports/exports from rust bindings."""
+ 
+ from __future__ import annotations
+ 
+ __all__ = ["ObservableDecoderRunner", "ObservableDecodeResult"]
+ 
+-from ._relay_bp import _observable_decoder
++from ._relay_bp_bc import _observable_decoder
+ 
+ ObservableDecoderRunner = _observable_decoder.ObservableDecoderRunner
+ ObservableDecodeResult = _observable_decoder.ObservableDecodeResult

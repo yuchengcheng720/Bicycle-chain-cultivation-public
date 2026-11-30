@@ -1,0 +1,385 @@
+diff -ruN a/crates/relay_bp/src/bp/relay.rs b/crates/relay_bp/src/bp/relay.rs
+--- a/crates/relay_bp/src/bp/relay.rs
++++ b/crates/relay_bp/src/bp/relay.rs
+@@ -7,6 +7,9 @@
+ // Any modifications or derivative works of this code must retain this
+ // copyright notice, and modified files need to carry a notice indicating
+ // that they have been altered from the originals.
++//
++// Modified by bc_cultivation (2026-10-20): per-row seeded entry (initialize_decoder / reseed / decode_detailed_seeded, converged-leg count) (patch 0002).
++// See code/decoder_soft_output_filter/_vendor/relay_patch/ in the bc_cultivation repository.
+ 
+ use super::min_sum::{MinSumBPDecoder, MinSumDecoderConfig};
+ use crate::decoder::{Bit, SparseBitMatrix};
+@@ -82,6 +85,8 @@
+     sets_conv: Array1<bool>,
+     sets_best: Array1<bool>,
+     num_executed_sets: usize,
++    // [bc_cultivation 0002] number of converged legs (pre-iter leg included) of the last decode_detailed call
++    last_num_conv: usize,
+ }
+ 
+ impl<N> RelayDecoder<N>
+@@ -169,9 +174,51 @@
+             sets_conv,
+             sets_best,
+             num_executed_sets,
++            last_num_conv: 0,
+         }
+     }
+ 
++    // ---- [bc_cultivation 0002] per-row seeded entry (does not change the algorithm) ----
++
++    /// Reset the inner Mem-BP state (memory strengths, messages, posteriors, iteration counter).
++    /// `decode_detailed` already does this at its start; exposed so callers can make it explicit.
++    pub fn initialize_decoder(&mut self) {
++        self.bp_decoder.initialize_decoder();
++        self.num_executed_sets = 0;
++        self.last_num_conv = 0;
++    }
++
++    /// Re-seed the leg-gamma RNG exactly as the constructor does (`StdRng::seed_from_u64`).
++    /// The `Uniform` sampler is stateless, so after this call the gamma stream equals that of a
++    /// freshly constructed decoder with `seed`.
++    pub fn reseed(&mut self, seed: u64) {
++        self.posterior_update_state.rng_std = rand::rngs::StdRng::seed_from_u64(seed);
++    }
++
++    /// Converged legs (pre-iter leg included) of the last `decode_detailed` call.
++    pub fn last_num_conv(&self) -> usize {
++        self.last_num_conv
++    }
++
++    /// Executed legs (pre-iter leg included) of the last `decode_detailed` call.
++    pub fn num_executed_sets(&self) -> usize {
++        self.num_executed_sets
++    }
++
++    /// initialize_decoder() + reseed(seed) + decode_detailed(detectors).
++    /// Returns (result, converged legs, executed legs). The output depends only on
++    /// (configuration, detectors, seed), not on previously decoded rows.
++    pub fn decode_detailed_seeded(
++        &mut self,
++        detectors: ArrayView1<Bit>,
++        seed: u64,
++    ) -> (DecodeResult, usize, usize) {
++        self.initialize_decoder();
++        self.reseed(seed);
++        let result = self.decode_detailed(detectors);
++        (result, self.last_num_conv, self.num_executed_sets)
++    }
++
+     fn init_dismem_state(relay_config: &RelayDecoderConfig) -> PosteriorUpdateState {
+         let rng_std: rand::prelude::StdRng = rand::rngs::StdRng::seed_from_u64(relay_config.seed);
+         let low = relay_config.gamma_dist_interval.0;
+@@ -326,6 +373,7 @@
+                         .unwrap();
+                     self.write_log(file);
+                 }
++                self.last_num_conv = num_conv; // [bc_cultivation 0002]
+                 return result;
+             }
+         }
+@@ -383,6 +431,7 @@
+             self.write_log(file);
+         }
+ 
++        self.last_num_conv = num_conv; // [bc_cultivation 0002]
+         result
+     }
+ 
+diff -ruN a/crates/relay_bp_py/src/bp/mod.rs b/crates/relay_bp_py/src/bp/mod.rs
+--- a/crates/relay_bp_py/src/bp/mod.rs
++++ b/crates/relay_bp_py/src/bp/mod.rs
+@@ -8,12 +8,14 @@
+ // copyright notice, and modified files need to carry a notice indicating
+ // that they have been altered from the originals.
+ //
+-// Modified by bc_cultivation (2026-10-20): Python module renamed _relay_bp -> _relay_bp_bc (patch 0001).
++// Modified by bc_cultivation (2026-10-20): Python module renamed _relay_bp -> _relay_bp_bc (patch 0001);
++// SeededRelayDecoderF32/F64 registered (patch 0002).
+ // See code/decoder_soft_output_filter/_vendor/relay_patch/ in the bc_cultivation repository.
+ 
+ pub mod min_sum;
+ pub mod min_sum_fixed;
+ pub mod relay;
++pub mod seeded; // [bc_cultivation 0002]
+ 
+ use pyo3::prelude::*;
+ use pyo3::{Bound, PyResult};
+@@ -32,6 +34,8 @@
+     m.add_class::<relay::RelayDecoderF64>()?;
+     m.add_class::<relay::RelayDecoderI32>()?;
+     m.add_class::<relay::RelayDecoderI64>()?;
++    m.add_class::<seeded::SeededRelayDecoderF32>()?; // [bc_cultivation 0002]
++    m.add_class::<seeded::SeededRelayDecoderF64>()?; // [bc_cultivation 0002]
+     Ok(())
+ }
+ 
+diff -ruN a/crates/relay_bp_py/src/bp/seeded.rs b/crates/relay_bp_py/src/bp/seeded.rs
+--- a/crates/relay_bp_py/src/bp/seeded.rs
++++ b/crates/relay_bp_py/src/bp/seeded.rs
+@@ -0,0 +1,234 @@
++// (C) Copyright IBM 2025
++//
++// This code is licensed under the Apache License, Version 2.0. You may
++// obtain a copy of this license in the LICENSE.txt file in the root directory
++// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
++//
++// Any modifications or derivative works of this code must retain this
++// copyright notice, and modified files need to carry a notice indicating
++// that they have been altered from the originals.
++//
++// [bc_cultivation 0002] New file (not in upstream relay-bp 0.2.2): per-row seeded Relay entry.
++// Each row r is decoded as initialize_decoder(); reseed(seeds[r]); decode_detailed(row), so the
++// output of a row depends only on (configuration, row, seeds[r]) and not on the batch it is in.
++// The Relay algorithm itself is unchanged.
++
++use std::sync::Arc;
++
++use numpy::{IntoPyArray, PyArray2, PyReadonlyArray1, PyReadonlyArray2};
++use pyo3::exceptions::PyValueError;
++use pyo3::prelude::*;
++use pyo3::types::PyDict;
++
++use crate::decoder::get_sprs_bit_matrix_from_python;
++use ndarray::{Array1, Array2};
++use relay_bp::bp::min_sum::MinSumDecoderConfig;
++use relay_bp::bp::relay::{RelayDecoder, RelayDecoderConfig, StoppingCriterion};
++use relay_bp::decoder::{Bit, Mod2Mul, SparseBitMatrix};
++
++struct RowOutputs {
++    observables: Vec<Bit>,
++    success: Vec<bool>,
++    iterations: Vec<u64>,
++    num_conv_legs: Vec<u64>,
++    num_executed_sets: Vec<u64>,
++    decoding_quality: Vec<f64>,
++    posterior_ratios: Vec<f64>,
++    decoding: Vec<Bit>,
++}
++
++macro_rules! create_seeded_interface {
++    ($name: ident, $type: ident) => {
++        /// Relay-BP decoder with a per-row u64 seed (bc_cultivation addition).
++        #[pyclass(module = "bp")]
++        pub struct $name {
++            inner: RelayDecoder<$type>,
++            observables: Option<Arc<SparseBitMatrix>>,
++            num_detectors: usize,
++            num_columns: usize,
++        }
++
++        #[pymethods]
++        impl $name {
++            #[new]
++            #[pyo3(signature = (check_matrix, error_priors, observable_error_matrix=None, alpha=None,
++                alpha_iteration_scaling_factor=1.0, gamma0=0.1, data_scale_value=None, max_data_value=None,
++                pre_iter=80, num_sets=300, set_max_iter=60, gamma_dist_interval=(-0.24, 0.66),
++                explicit_gammas=None, stop_nconv=1, stopping_criterion="nconv".to_string()))]
++            #[allow(clippy::too_many_arguments)]
++            pub fn new(
++                py: Python<'_>,
++                check_matrix: &Bound<'_, PyAny>,
++                error_priors: PyReadonlyArray1<'_, f64>,
++                observable_error_matrix: Option<&Bound<'_, PyAny>>,
++                alpha: Option<f64>,
++                alpha_iteration_scaling_factor: f64,
++                gamma0: Option<f64>,
++                data_scale_value: Option<f64>,
++                max_data_value: Option<f64>,
++                pre_iter: usize,
++                num_sets: usize,
++                set_max_iter: usize,
++                gamma_dist_interval: (f64, f64),
++                explicit_gammas: Option<PyReadonlyArray2<'_, f64>>,
++                stop_nconv: usize,
++                stopping_criterion: String,
++            ) -> PyResult<Self> {
++                let check = get_sprs_bit_matrix_from_python(py, check_matrix)?;
++                let num_detectors = check.rows();
++                let num_columns = check.cols();
++                let priors = error_priors.as_array().to_owned();
++                if priors.len() != num_columns {
++                    return Err(PyValueError::new_err("error_priors length != check_matrix columns"));
++                }
++                let observables = match observable_error_matrix {
++                    Some(m) => {
++                        let a = get_sprs_bit_matrix_from_python(py, m)?;
++                        if a.cols() != num_columns {
++                            return Err(PyValueError::new_err(
++                                "observable_error_matrix columns != check_matrix columns",
++                            ));
++                        }
++                        Some(Arc::new(a))
++                    }
++                    None => None,
++                };
++                let min_sum_config = MinSumDecoderConfig {
++                    error_priors: priors,
++                    max_iter: pre_iter,
++                    alpha,
++                    alpha_iteration_scaling_factor,
++                    gamma0,
++                    data_scale_value,
++                    max_data_value,
++                    int_bits: None,
++                    frac_bits: None,
++                };
++                let stopping_criterion = match stopping_criterion.as_str() {
++                    "pre_iter" => StoppingCriterion::PreIter,
++                    "nconv" => StoppingCriterion::NConv { stop_after: stop_nconv },
++                    "all" => StoppingCriterion::All,
++                    other => {
++                        return Err(PyValueError::new_err(format!(
++                            "unknown stopping_criterion '{other}' (pre_iter | nconv | all)"
++                        )))
++                    }
++                };
++                let relay_config = RelayDecoderConfig {
++                    pre_iter,
++                    num_sets,
++                    set_max_iter,
++                    gamma_dist_interval,
++                    explicit_gammas: explicit_gammas.map(|g| g.as_array().to_owned()),
++                    stopping_criterion,
++                    logging: false,
++                    seed: 0,
++                };
++                let inner = RelayDecoder::<$type>::new(
++                    Arc::new(check),
++                    Arc::new(min_sum_config),
++                    Arc::new(relay_config),
++                );
++                Ok(Self { inner, observables, num_detectors, num_columns })
++            }
++
++            #[getter]
++            pub fn num_detectors(&self) -> usize {
++                self.num_detectors
++            }
++
++            #[getter]
++            pub fn num_columns(&self) -> usize {
++                self.num_columns
++            }
++
++            #[getter]
++            pub fn num_observables(&self) -> usize {
++                self.observables.as_ref().map(|a| a.rows()).unwrap_or(0)
++            }
++
++            /// Decode each row r with seed seeds[r] (initialize_decoder + StdRng::seed_from_u64 + decode).
++            /// Returns a dict of numpy arrays: observables (n,k) u8 (only with an observable matrix),
++            /// success (n,) bool, iterations (n,) u64 (0.2.2 count), num_conv_legs (n,) u64,
++            /// num_executed_sets (n,) u64, decoding_quality (n,) f64, and on request
++            /// posterior_ratios (n,cols) f64 / decoding (n,cols) u8.
++            #[pyo3(signature = (detectors, seeds, return_posteriors=false, return_decoding=false))]
++            pub fn decode_rows<'py>(
++                &mut self,
++                py: Python<'py>,
++                detectors: PyReadonlyArray2<'py, Bit>,
++                seeds: PyReadonlyArray1<'py, u64>,
++                return_posteriors: bool,
++                return_decoding: bool,
++            ) -> PyResult<Bound<'py, PyDict>> {
++                let det = detectors.as_array().to_owned();
++                let seeds = seeds.as_array().to_owned();
++                let n = det.shape()[0];
++                if det.shape()[1] != self.num_detectors {
++                    return Err(PyValueError::new_err("detectors has the wrong number of columns"));
++                }
++                if seeds.len() != n {
++                    return Err(PyValueError::new_err("seeds length != number of rows"));
++                }
++                let k = self.observables.as_ref().map(|a| a.rows()).unwrap_or(0);
++                let cols = self.num_columns;
++                let inner = &mut self.inner;
++                let obs_m = self.observables.clone();
++                let out = py.detach(move || {
++                    let mut o = RowOutputs {
++                        observables: Vec::with_capacity(n * k),
++                        success: Vec::with_capacity(n),
++                        iterations: Vec::with_capacity(n),
++                        num_conv_legs: Vec::with_capacity(n),
++                        num_executed_sets: Vec::with_capacity(n),
++                        decoding_quality: Vec::with_capacity(n),
++                        posterior_ratios: Vec::with_capacity(if return_posteriors { n * cols } else { 0 }),
++                        decoding: Vec::with_capacity(if return_decoding { n * cols } else { 0 }),
++                    };
++                    for (r, row) in det.outer_iter().enumerate() {
++                        let (res, nconv, nsets) = inner.decode_detailed_seeded(row, seeds[r]);
++                        if let Some(a) = obs_m.as_ref() {
++                            let ob: Array1<Bit> = a.mul_mod2(&res.decoding);
++                            o.observables.extend(ob.iter());
++                        }
++                        o.success.push(res.success);
++                        o.iterations.push(res.iterations as u64);
++                        o.num_conv_legs.push(nconv as u64);
++                        o.num_executed_sets.push(nsets as u64);
++                        o.decoding_quality.push(res.decoding_quality);
++                        if return_posteriors {
++                            o.posterior_ratios.extend(res.posterior_ratios.iter());
++                        }
++                        if return_decoding {
++                            o.decoding.extend(res.decoding.iter());
++                        }
++                    }
++                    o
++                });
++                let d = PyDict::new(py);
++                if self.observables.is_some() {
++                    let a = Array2::from_shape_vec((n, k), out.observables).expect("shape");
++                    d.set_item("observables", a.into_pyarray(py))?;
++                }
++                d.set_item("success", Array1::from_vec(out.success).into_pyarray(py))?;
++                d.set_item("iterations", Array1::from_vec(out.iterations).into_pyarray(py))?;
++                d.set_item("num_conv_legs", Array1::from_vec(out.num_conv_legs).into_pyarray(py))?;
++                d.set_item("num_executed_sets", Array1::from_vec(out.num_executed_sets).into_pyarray(py))?;
++                d.set_item("decoding_quality", Array1::from_vec(out.decoding_quality).into_pyarray(py))?;
++                if return_posteriors {
++                    let a = Array2::from_shape_vec((n, cols), out.posterior_ratios).expect("shape");
++                    let pa: Bound<'py, PyArray2<f64>> = a.into_pyarray(py);
++                    d.set_item("posterior_ratios", pa)?;
++                }
++                if return_decoding {
++                    let a = Array2::from_shape_vec((n, cols), out.decoding).expect("shape");
++                    d.set_item("decoding", a.into_pyarray(py))?;
++                }
++                Ok(d)
++            }
++        }
++    };
++}
++
++create_seeded_interface!(SeededRelayDecoderF32, f32);
++create_seeded_interface!(SeededRelayDecoderF64, f64);
+diff -ruN a/src/relay_bp_bc/bp/__init__.py b/src/relay_bp_bc/bp/__init__.py
+--- a/src/relay_bp_bc/bp/__init__.py
++++ b/src/relay_bp_bc/bp/__init__.py
+@@ -8,7 +8,8 @@
+ # copyright notice, and modified files need to carry a notice indicating
+ # that they have been altered from the originals.
+ #
+-# Modified by bc_cultivation (2026-10-20): package renamed relay_bp -> relay_bp_bc (patch 0001).
++# Modified by bc_cultivation (2026-10-20): package renamed relay_bp -> relay_bp_bc (patch 0001);
++# SeededRelayDecoderF32/F64 exported (patch 0002).
+ # See code/decoder_soft_output_filter/_vendor/relay_patch/ in the bc_cultivation repository.
+ """Base imports/exports for relay bp rust bindings."""
+ 
+@@ -26,6 +27,8 @@
+     "MinSumBPDecoderI32",
+     "MinSumBPDecoderI64",
+     "MinSumBPDecoderFixed",
++    "SeededRelayDecoderF32",
++    "SeededRelayDecoderF64",
+ ]
+ 
+ from .._relay_bp_bc import _bp  # pylint: disable=E0611
+@@ -41,3 +44,6 @@
+ MinSumBPDecoderI32 = _bp.MinSumBPDecoderI32
+ MinSumBPDecoderI64 = _bp.MinSumBPDecoderI64
+ MinSumBPDecoderFixed = _bp.MinSumBPDecoderFixed
++# [bc_cultivation 0002] per-row seeded Relay entry
++SeededRelayDecoderF32 = _bp.SeededRelayDecoderF32
++SeededRelayDecoderF64 = _bp.SeededRelayDecoderF64

@@ -1,0 +1,433 @@
+diff -ruN a/core/magna/native/bindings/bc_capture_supplied.hpp b/core/magna/native/bindings/bc_capture_supplied.hpp
+--- a/core/magna/native/bindings/bc_capture_supplied.hpp	2026-11-02 23:19:24.204786795 +0000
++++ b/core/magna/native/bindings/bc_capture_supplied.hpp	2026-11-03 00:11:27.856442518 +0000
+@@ -82,6 +82,76 @@
+ // One ExclusiveUse spans the whole batch ( constructions == 1 ); the output's
+ // exclusive_use block carries a per-shot cross-thread probe proving the lock
+ // was held during every shot's rng draws, and that it is released on return.
++// ---- bc C2 step 4: shot-level parallelism (contract exclusive_use /2) ----
++// Each shot builds its own Philox chain from (seed, gid) and each draw seeds a
++// local mt19937, so no RNG stream is shared across shots: executing shots on
++// several threads cannot reorder any randomness. What a worker thread needs is
++// therefore only its own mutable run state (the CompiledExperiment worker
++// clone); the produced stream is assembled strictly in shot order, so the only
++// observable difference between the /1 serial stream and the /2 parallel stream
++// is the declared `format` version, and thread count is not observable at all.
++struct BcShotSlot {
++    std::vector<uint64_t> rng_words;
++    std::vector<std::vector<int>> controller_bits;
++    ShotCapture capture;
++    HistoryResult result;
++    size_t probe_shots = 0, probe_blocked = 0;
++};
++// One shot of the batch, executed on `run` (the owner itself in serial mode,
++// a worker clone in parallel mode). Writes only its own slot.
++void bc_batch_shot(CompiledExperiment& run, size_t shot_index, uint64_t seed_value, uint64_t gid, int64_t begin,
++        int64_t end, const uint8_t* flat, const uint8_t* frames_data, size_t frame_width, bool skip,
++        BcShotSlot& out) {
++    auto& rng_words = out.rng_words;
++    auto& controller_bits = out.controller_bits;
++    auto& capture = out.capture;
++    BcPhiloxChain philox(seed_value, gid);
++    bool probed = false;
++    ExecutionHooks hooks;
++    hooks.seed = [&]() {
++        if(!probed) {  // mid-shot cross-thread proof the batch lock is held
++            probed = true;
++            out.probe_shots++;
++            bool blocked = false;
++            std::thread probe([&run, &blocked]() {
++                try {
++                    CompiledExperiment::ExclusiveUse attempt(run);
++                } catch(const std::runtime_error&) { blocked = true; }
++            });
++            probe.join();
++            if(blocked) out.probe_blocked++;
++        }
++        auto value = philox.next();
++        rng_words.push_back(value);
++        return value;
++    };
++    hooks.controller = [&](const std::string&, size_t, const std::vector<int>&, size_t width) {
++        std::vector<int> result(width, 0);
++        if(frames_data) {
++            if(width != frame_width)
++                throw std::invalid_argument("controller output width differs from the frame row width");
++            for(size_t j = 0; j < width; j++) {
++                auto bit = frames_data[shot_index * frame_width + j];
++                if(bit != 0 && bit != 1) throw std::invalid_argument("frame rows must hold 0/1 bytes");
++                result[j] = int(bit);
++            }
++        }
++        controller_bits.push_back(result);
++        return result;
++    };
++    FileNoiseDraw selected;  // the supplied per-shot draw, as in capture's fixed-index path
++    selected.selected.reserve(size_t(end - begin));
++    for(int64_t j = begin; j < end; j++) {
++        auto index = int64_t(bc_le64(flat + 8 * size_t(j)));
++        if(j > begin && index <= selected.selected.back())
++            throw std::invalid_argument("draw indices must be strictly ascending");
++        selected.selected.push_back(index);
++    }
++    selected.scientific_weight = std::pair<double, int64_t>{0.5, 1};
++    capture.noise_selected = selected.selected;
++    auto supplied = noise_actions(run.noise, selected);
++    out.result = run.sample(hooks, supplied, &capture, nullptr, skip);
++}
+ PyObject* sample_file_execution_capture_many_supplied(PyObject*, PyObject* args) {
+     try {
+         PyObject *cap, *raw_frames;
+@@ -144,6 +214,11 @@
+             if(index < 0 || index >= int64_t(actions))
+                 throw std::invalid_argument("supplied action index out of range");
+         }
++        std::vector<int64_t> draw_begin(count), draw_end(count);
++        for(size_t s = 0; s < count; s++) {
++            draw_begin[s] = offset_row(s);
++            draw_end[s] = offset_row(s + 1);
++        }
+         std::vector<int64_t> noise_flat;
+         std::vector<int64_t> noise_off{0};
+         std::vector<int64_t> ctrl_flat;
+@@ -159,104 +234,111 @@
+         std::vector<uint64_t> rng_words;
+         std::vector<int64_t> rng_offsets{0}, rng_calls;
+         size_t probe_shots = 0, probe_blocked = 0;
++        // Append one finished shot to the batch stream. Both execution modes call
++        // this strictly in shot order, so the assembled /2 stream is the /1 stream.
++        auto append_shot = [&](BcShotSlot&& slot) {
++            size_t s = rng_offsets.size() - 1;  // this shot's offset row is the previous one
++            for(auto word : slot.rng_words) rng_words.push_back(word);
++            rng_offsets.push_back(Py_ssize_t(rng_words.size()));
++            rng_calls.push_back(Py_ssize_t(rng_words.size()) - rng_offsets[s]);
++            noise_flat.insert(noise_flat.end(), slot.capture.noise_selected.begin(), slot.capture.noise_selected.end());
++            noise_off.push_back(Py_ssize_t(noise_flat.size()));
++            for(const auto& bits : slot.controller_bits)
++                ctrl_flat.insert(ctrl_flat.end(), bits.begin(), bits.end());
++            ctrl_off.push_back(Py_ssize_t(ctrl_flat.size()));
++            ctrl_calls.push_back(Py_ssize_t(slot.controller_bits.size()));
++            sector.push_back(slot.capture.sector_coordinates);
++            for(const auto& round : slot.capture.rounds) {
++                round_kind.push_back(round.kind);
++                round_drawn.push_back(round.drawn ? 1 : 0);
++                round_width.push_back(Py_ssize_t(round.width));
++                size_t nbytes = (round.width + 7) / 8;  // §6 word_len: fixed width, little-endian
++                std::string word(nbytes, '\0');
++                for(size_t j = 0; j < nbytes && j / sizeof(uint64_t) < round.word.w.size(); j++)
++                    word[j] = char(reinterpret_cast<const uint8_t*>(round.word.w.data())[j]);
++                round_words.push_back(std::move(word));
++                std::string obs(round.observed.size(), '\0');
++                for(size_t j = 0; j < round.observed.size(); j++) {
++                    if(round.observed[j] < -128 || round.observed[j] > 127)
++                        throw std::invalid_argument("observed value outside int8 packing range");
++                    obs[j] = char(int8_t(round.observed[j]));
++                }
++                round_obs.push_back(std::move(obs));
++            }
++            round_off.push_back(Py_ssize_t(round_words.size()));
++            std::string packed(slot.result.samples.size(), '\0');
++            for(size_t j = 0; j < slot.result.samples.size(); j++) {
++                if(slot.result.samples[j] < -128 || slot.result.samples[j] > 127)
++                    throw std::invalid_argument("sample value outside int8 packing range");
++                packed[j] = char(int8_t(slot.result.samples[j]));
++            }
++            samples.push_back(std::move(packed));
++            weight_n.push_back(slot.result.noise.weight.n);
++            weight_d.push_back(slot.result.noise.weight.d);
++            if(slot.result.noise.scientific_weight)
++                scientific.push_back(*slot.result.noise.scientific_weight);
++            else scientific.push_back({0.0, 0});  // absent marker (mantissa 0)
++            proposal.push_back(slot.result.proposal_denominator ? *slot.result.proposal_denominator : Integer(0));
++            mass.push_back(slot.capture.sampled_mass);
++            contradictions.push_back(Py_ssize_t(slot.capture.contradictions));
++            probe_shots += slot.probe_shots;
++            probe_blocked += slot.probe_blocked;
++        };
+         auto* run = owner->run.get();
++        // Shot-parallel execution is opt in; the stream declares /2 exactly when
++        // it ran, and the serial /1 path is the unchanged behaviour.
++        bool parallel = magna_shotpar_enabled() && count > 0;
+         {
+             CompiledExperiment::ExclusiveUse use(*owner->run);  // one lock for the whole batch
+-            for(size_t s = 0; s < count; s++) {
+-                BcPhiloxChain philox(uint64_t(seed_value), bc_le64(gids + 8 * s));
+-                bool probed = false;
+-                std::vector<std::vector<int>> controller_bits;
+-                ExecutionHooks hooks;
+-                hooks.seed = [&]() {
+-                    if(!probed) {  // mid-shot cross-thread proof the batch lock is held
+-                        probed = true;
+-                        probe_shots++;
+-                        bool blocked = false;
+-                        std::thread probe([run, &blocked]() {
++            if(!parallel) {
++                for(size_t s = 0; s < count; s++) {
++                    BcShotSlot slot;
++                    native_work([&]() {
++                        bc_batch_shot(*run, s, uint64_t(seed_value), bc_le64(gids + 8 * s), draw_begin[s],
++                                draw_end[s], flat, frames_data, frame_width, skip != 0, slot);
++                        return 0;
++                    });
++                    append_shot(std::move(slot));
++                }
++            } else {
++                size_t threads = magna_shotpar_threads();
++                if(threads > count) threads = count;
++                if(!threads) threads = 1;
++                while(run->shot_workers.size() < threads) run->shot_workers.push_back(run->make_shot_worker());
++                std::vector<BcShotSlot> slots(count);
++                std::atomic<bool> failed{false};
++                std::exception_ptr error;
++                std::mutex error_mutex;
++                native_work([&]() {  // the whole pool runs with the GIL released
++                    std::vector<std::thread> pool;
++                    pool.reserve(threads);
++                    for(size_t t = 0; t < threads; t++) {
++                        size_t first = count * t / threads, last = count * (t + 1) / threads;
++                        auto worker = run->shot_workers[t];
++                        pool.emplace_back([&, worker, first, last]() {
+                             try {
+-                                CompiledExperiment::ExclusiveUse attempt(*run);
+-                            } catch(const std::runtime_error&) { blocked = true; }
++                                // The worker's own batch lock; the per-shot probe below
++                                // proves it is held while that shot draws.
++                                CompiledExperiment::ExclusiveUse use(*worker);
++                                for(size_t s = first; s < last; s++) {
++                                    if(failed.load(std::memory_order_relaxed)) return;
++                                    bc_batch_shot(*worker, s, uint64_t(seed_value), bc_le64(gids + 8 * s),
++                                            draw_begin[s], draw_end[s], flat, frames_data, frame_width, skip != 0,
++                                            slots[s]);
++                                }
++                            } catch(...) {
++                                std::lock_guard<std::mutex> guard(error_mutex);
++                                if(!error) error = std::current_exception();
++                                failed.store(true, std::memory_order_relaxed);
++                            }
+                         });
+-                        probe.join();
+-                        if(blocked) probe_blocked++;
+                     }
+-                    auto value = philox.next();
+-                    rng_words.push_back(value);
+-                    return value;
+-                };
+-                hooks.controller = [&](const std::string&, size_t, const std::vector<int>&, size_t width) {
+-                    std::vector<int> out(width, 0);
+-                    if(frames_data) {
+-                        if(width != frame_width)
+-                            throw std::invalid_argument("controller output width differs from the frame row width");
+-                        for(size_t j = 0; j < width; j++) {
+-                            auto bit = frames_data[s * frame_width + j];
+-                            if(bit != 0 && bit != 1)
+-                                throw std::invalid_argument("frame rows must hold 0/1 bytes");
+-                            out[j] = int(bit);
+-                        }
+-                    }
+-                    controller_bits.push_back(out);
+-                    return out;
+-                };
+-                FileNoiseDraw selected;  // the supplied per-shot draw, as in capture's fixed-index path
+-                int64_t begin = offset_row(s), end = offset_row(s + 1);
+-                selected.selected.reserve(size_t(end - begin));
+-                for(int64_t j = begin; j < end; j++) {
+-                    auto index = int64_t(bc_le64(flat + 8 * size_t(j)));
+-                    if(j > begin && index <= selected.selected.back())
+-                        throw std::invalid_argument("draw indices must be strictly ascending");
+-                    selected.selected.push_back(index);
+-                }
+-                selected.scientific_weight = std::pair<double, int64_t>{0.5, 1};
+-                ShotCapture capture;
+-                capture.noise_selected = selected.selected;
+-                auto supplied = noise_actions(noise, selected);
+-                auto result = native_work(
+-                        [&]() { return owner->run->sample(hooks, supplied, &capture, nullptr, skip != 0); });
+-                rng_offsets.push_back(Py_ssize_t(rng_words.size()));
+-                rng_calls.push_back(Py_ssize_t(rng_words.size()) - rng_offsets[s]);
+-                noise_flat.insert(noise_flat.end(), capture.noise_selected.begin(),
+-                        capture.noise_selected.end());
+-                noise_off.push_back(Py_ssize_t(noise_flat.size()));
+-                for(const auto& bits : controller_bits)
+-                    ctrl_flat.insert(ctrl_flat.end(), bits.begin(), bits.end());
+-                ctrl_off.push_back(Py_ssize_t(ctrl_flat.size()));
+-                ctrl_calls.push_back(Py_ssize_t(controller_bits.size()));
+-                sector.push_back(capture.sector_coordinates);
+-                for(const auto& round : capture.rounds) {
+-                    round_kind.push_back(round.kind);
+-                    round_drawn.push_back(round.drawn ? 1 : 0);
+-                    round_width.push_back(Py_ssize_t(round.width));
+-                    size_t nbytes = (round.width + 7) / 8;  // §6 word_len: fixed width, little-endian
+-                    std::string word(nbytes, '\0');
+-                    for(size_t j = 0; j < nbytes && j / sizeof(uint64_t) < round.word.w.size(); j++)
+-                        word[j] = char(reinterpret_cast<const uint8_t*>(round.word.w.data())[j]);
+-                    round_words.push_back(std::move(word));
+-                    std::string obs(round.observed.size(), '\0');
+-                    for(size_t j = 0; j < round.observed.size(); j++) {
+-                        if(round.observed[j] < -128 || round.observed[j] > 127)
+-                            throw std::invalid_argument("observed value outside int8 packing range");
+-                        obs[j] = char(int8_t(round.observed[j]));
+-                    }
+-                    round_obs.push_back(std::move(obs));
+-                }
+-                round_off.push_back(Py_ssize_t(round_words.size()));
+-                std::string packed(result.samples.size(), '\0');
+-                for(size_t j = 0; j < result.samples.size(); j++) {
+-                    if(result.samples[j] < -128 || result.samples[j] > 127)
+-                        throw std::invalid_argument("sample value outside int8 packing range");
+-                    packed[j] = char(int8_t(result.samples[j]));
+-                }
+-                samples.push_back(std::move(packed));
+-                weight_n.push_back(result.noise.weight.n);
+-                weight_d.push_back(result.noise.weight.d);
+-                if(result.noise.scientific_weight)
+-                    scientific.push_back(*result.noise.scientific_weight);
+-                else scientific.push_back({0.0, 0});  // absent marker (mantissa 0)
+-                proposal.push_back(result.proposal_denominator ? *result.proposal_denominator : Integer(0));
+-                mass.push_back(capture.sampled_mass);
+-                contradictions.push_back(Py_ssize_t(capture.contradictions));
++                    for(auto& thread : pool) thread.join();
++                    return 0;
++                });
++                for(size_t t = 0; t < threads; t++) run->merge_worker_context(run->shot_workers[t]->context);
++                if(error) std::rethrow_exception(error);
++                for(size_t s = 0; s < count; s++) append_shot(std::move(slots[s]));
+             }
+         }
+         bool released = true;  // the batch lock must be free again on return
+@@ -336,7 +418,9 @@
+         Object rng_stream(PyBytes_FromStringAndSize(rng_bytes.data(), Py_ssize_t(rng_bytes.size())));
+         Object rng_off(ints64(rng_offsets)), rng_count(ints64(rng_calls));
+         Object out(PyDict_New());
+-        phase_set(out.p, "format", PyUnicode_FromString("bc.selmany3.capture-many-supplied/1"));
++        phase_set(out.p, "format",
++                PyUnicode_FromString(parallel ? "bc.selmany3.capture-many-supplied/2"
++                                              : "bc.selmany3.capture-many-supplied/1"));
+         phase_set(out.p, "count", PyLong_FromSsize_t(count));
+         phase_set(out.p, "noise_selected", Py_NewRef(n_flat.p));
+         phase_set(out.p, "noise_offsets", Py_NewRef(n_off.p));
+diff -ruN a/core/magna/native/runtime/file_execution.hpp b/core/magna/native/runtime/file_execution.hpp
+--- a/core/magna/native/runtime/file_execution.hpp	2026-11-02 23:19:24.206786820 +0000
++++ b/core/magna/native/runtime/file_execution.hpp	2026-11-03 03:05:10.709924490 +0000
+@@ -6,10 +6,38 @@
+ #include "marginal.hpp"
+ #include "request_memo.hpp"
+ #include <atomic>
++#include <cstdlib>
+ #include <exception>
+ #include <functional>
++#include <mutex>
++#include <string>
+ #include <thread>
+ namespace magic_native {
++// bc C2 step 4 (shot-level parallelism, contract exclusive_use /2): the batch
++// entry may execute shots on several threads inside one process. C2④ residual
++// closeout (2026-11-03, DECISIONS ruling-3 supplement / ledger §9.32): the
++// default is FLIPPED TO ON — MAGNA_SHOTPAR unset/empty now runs the shot
++// parallel /2 path; the explicit MAGNA_SHOTPAR=0 keeps the serial /1 fallback
++// arm byte for byte (permanently preserved, ruling 3 rollback clause). The
++// default worker count is bounded by the measured linear-scaling range of the
++// batch entry rather than by the core count of a large host.
++inline bool magna_shotpar_enabled() {
++    const char* value = std::getenv("MAGNA_SHOTPAR");
++    if(!value || !*value) return true;
++    return std::string(value) != "0";
++}
++inline size_t magna_shotpar_threads() {
++    if(const char* value = std::getenv("MAGNA_SHOTPAR_THREADS")) {
++        try {
++            auto parsed = std::stoul(std::string(value));
++            if(parsed) return size_t(parsed);
++        } catch(const std::exception&) {  // malformed override: fall back to the default
++        }
++    }
++    auto hardware = size_t(std::thread::hardware_concurrency());
++    if(!hardware) return 1;
++    return hardware < 16 ? hardware : 16;
++}
+ struct HistoryTask {
+     QueryTask boundaries;
+     std::vector<int> outcomes;
+@@ -197,16 +225,21 @@
+         }
+         return summary;
+     }
++    // `plan_family`: shot-parallel workers take the population-shot family from
++    // their owner (it is a pure function of the immutable source/task), so they
++    // skip the recomputation and never re-derive it differently.
+     CompiledExperiment(FileSource source, HistoryTask task, std::shared_ptr<const FileNoisePlan> noise,
+-            RuntimeLimits limits, PhaseDatabase database)
++            RuntimeLimits limits, PhaseDatabase database, bool plan_family = true)
+         : source(std::move(source)), task(std::move(task)), noise_owner(std::move(noise)), noise(*noise_owner),
+           limits(std::move(limits)), database(std::move(database)),
+           plans(this->source, this->limits, this->database, context) {
+         if(this->task.boundaries.has_target) this->task.boundaries.target_records = this->source.target_records();
+         const auto& input = this->task;
+         validate_trace_outcomes(input.boundaries.selection.size(), input.outcomes);
+-        family = plan_file_queries(this->source.controls,
+-                this->source.recovery_controls ? &*this->source.recovery_controls : nullptr, this->task.boundaries);
++        if(plan_family)
++            family = plan_file_queries(this->source.controls,
++                    this->source.recovery_controls ? &*this->source.recovery_controls : nullptr,
++                    this->task.boundaries);
+     }
+     void prepare() {
+         prepare_target_normalization();
+@@ -503,6 +536,58 @@
+             request_memo = CausalRequestMemo{};
+         } else request_memo.begin_shot();
+     }
++    // bc C2 step 4: shot-parallel worker pool.
++    // A worker owns every mutable per-shot field of a run (context, request-memo
++    // cursor, session pool, sample depth); it shares only what the C2 audit
++    // proved immutable after prepare(): the prepared boundary plans (whose query
++    // families carry their own mutexes and whose SamplingNetworkPlan is read
++    // only), the noise plan, the compiled query family, the sector rows/support
++    // and the completed cap rows. Constructed once per worker thread and kept
++    // on the owner, so plan-derived per-shot state (memo/skeleton population,
++    // session capacity, pool warm-up) amortises across batches instead of being
++    // re-compiled per thread.
++    std::vector<std::shared_ptr<CompiledExperiment>> shot_workers;
++    std::shared_ptr<CompiledExperiment> make_shot_worker() {
++        auto worker = std::make_shared<CompiledExperiment>(FileSource(source), HistoryTask(task), noise_owner, limits,
++                PhaseDatabase(database), false);
++        worker->plans.prepared = plans.prepared;
++        worker->family = family;
++        worker->sector_rows = sector_rows;
++        worker->sector_support = sector_support;
++        if(history) worker->history = std::make_unique<SamplingNetworkPlan>(*history);
++        worker->proposal = proposal;
++        worker->completed_caps = completed_caps;
++        worker->target_normalization = target_normalization;
++        worker->target_normalization_ready = target_normalization_ready;
++        worker->resources = resources;
++        worker->complete = true;
++        return worker;
++    }
++    // Worker-side accounting folds back into the owner's run context once the
++    // batch finishes, so every counter a serial run would have produced is
++    // summed (order of addition differs, values are integer counts and sums of
++    // wall-clock seconds, neither of which is part of the capture stream).
++    void merge_worker_context(const RunContext& worker) {
++        context.queries += worker.queries;
++        context.compilations += worker.compilations;
++        context.shared_path_gates += worker.shared_path_gates;
++        context.compile_seconds += worker.compile_seconds;
++        context.kernel_seconds += worker.kernel_seconds;
++        context.decoder_seconds += worker.decoder_seconds;
++        context.support_updates += worker.support_updates;
++        context.support_geometry_updates += worker.support_geometry_updates;
++        context.support_geometry_reuses += worker.support_geometry_reuses;
++        context.support_term_visits += worker.support_term_visits;
++        context.support_tensor_expansions += worker.support_tensor_expansions;
++        context.support_seconds += worker.support_seconds;
++        context.completed_history_reuses += worker.completed_history_reuses;
++        context.target_frame_reuses += worker.target_frame_reuses;
++        context.reference_network_preparations += worker.reference_network_preparations;
++        context.reference_network_resource_constructions += worker.reference_network_resource_constructions;
++        context.reference_network_coordinate_constructions += worker.reference_network_coordinate_constructions;
++        for(const auto& [purpose, count] : worker.reference_network_evaluations)
++            context.reference_network_evaluations[purpose] += count;
++    }
+     ActualNoise draw(const ExecutionHooks& hooks, std::vector<int64_t>* captured = nullptr) const {
+         if(noise.categories.empty()) return {};
+         auto selected = draw_noise(noise, hooks.seed(), true, true);

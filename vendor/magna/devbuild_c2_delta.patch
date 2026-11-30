@@ -1,0 +1,1260 @@
+diff -ruN a/core/magna/native/evaluate/reference_network.hpp b/core/magna/native/evaluate/reference_network.hpp
+--- a/core/magna/native/evaluate/reference_network.hpp	2026-10-16 01:28:09.000000000 +0800
++++ b/core/magna/native/evaluate/reference_network.hpp	2026-11-03 05:53:21.606867000 +0800
+@@ -3,8 +3,21 @@
+ #include "boundary_trace.hpp"
+ #include "../foundation/causal_knowledge.hpp"
+ namespace magic_native {
++// Read-only prefix view of a row set (bc C2): a skeleton-mode committed
++// boundary shares full-shot event rows while outcomes hold only the rows
++// appended so far; consumers pair them through this live prefix.
++struct EventRowsView {
++    const std::vector<Bits>* rows = nullptr;
++    size_t count = 0;
++    size_t size() const { return count; }
++    bool empty() const { return count == 0; }
++    const Bits& operator[](size_t j) const { return (*rows)[j]; }
++    std::vector<Bits>::const_iterator begin() const { return rows->begin(); }
++    std::vector<Bits>::const_iterator end() const { return rows->begin() + std::ptrdiff_t(count); }
++};
++template <class Events>
+ inline std::vector<std::pair<Scalar, Ket>> contract_probability_terms(const std::vector<std::pair<Scalar, Ket>>& source,
+-        const std::vector<Bits>& keep, const std::vector<Bits>& events, const std::vector<int>& values, Workspace& ws) {
++        const std::vector<Bits>& keep, const Events& events, const std::vector<int>& values, Workspace& ws) {
+     std::vector<std::pair<Scalar, Ket>> terms;
+     terms.reserve(source.size());
+     for(const auto& [coefficient, k] : source) {
+@@ -208,25 +221,100 @@
+         return result;
+     }
+ };
++// Plan-level skeleton of one full shot's observation boundary (bc C2 step 2).
++// The echelon event rows, pivot/slot tables and direct-row physical incidence
++// are functions of the appended coordinate masks only; outcomes, rhs and the
++// closed-coordinate incidence carry per-shot values and stay outside. Rebuilt
++// from the recorded appends of the memo's population shot.
++struct HistoryAppendRecord {
++    std::vector<size_t> path;  // event slots the append reduced through
++    Bits row;                  // final echelon residual row
++    Bits physical;             // direct rows: the physical pullback mask (plan constant)
++    char kind = 0;             // 0 open row, 1 pivot row
++    bool direct = false;
++    size_t slot = 0, index = 0, pending = 0;
++};
++struct HistorySkeleton {
++    std::vector<Bits> events;
++    std::vector<size_t> pivots, open_slots;
++    std::vector<std::vector<size_t>> physical_incidence;
++    size_t rows = 0;
++};
+ // One current observation boundary, expressed in the parent's open coordinates.
+ // Echelon rows retain their closed-coordinate pullback, so subsequent assignment
+ // changes update RHSs without replaying observations or losing traced directions.
+ // Incidence stores indices, never pointers into growable row vectors.
++// In skeleton mode the plan-determined structure (event rows, pivots, slots,
++// direct physical incidence) is shared and immutable; per-shot state reduces to
++// outcomes/rhs/closed parts/closed incidence, with identical value arithmetic.
+ struct ReferenceHistoryBoundary {
+-    const ReferenceNetwork& parent;
++    const ReferenceNetwork* parent = nullptr;
+     ReferenceBoundary boundary;
+     Bits actual_closed, previous_x;
+     std::vector<Bits> closed_parts;
+     std::vector<size_t> pivots, open_slots;
+     std::vector<int> rhs;
+-    std::vector<std::vector<size_t>> closed_incidence, physical_incidence;
++    std::vector<std::vector<size_t>> closed_incidence, physical_incidence_owned;
++    const HistorySkeleton* skeleton = nullptr;
+     size_t contradictions = 0, appended_rows = 0, rhs_updates = 0;
+     static constexpr size_t absent = std::numeric_limits<size_t>::max();
++    ReferenceHistoryBoundary() = default;
+     ReferenceHistoryBoundary(const ReferenceNetwork& parent, const Bits& sector)
+-        : parent(parent), actual_closed(sector.low(parent.closed.size())), closed_incidence(parent.closed.size()),
+-          physical_incidence(parent.closed_images.size()) {}
++        : parent(&parent), actual_closed(sector.low(parent.closed.size())), closed_incidence(parent.closed.size()),
++          physical_incidence_owned(parent.closed_images.size()) {}
++    const std::vector<Bits>& events() const { return skeleton ? skeleton->events : boundary.events; }
++    const std::vector<size_t>& pivot_table() const { return skeleton ? skeleton->pivots : pivots; }
++    const std::vector<size_t>& slot_table() const { return skeleton ? skeleton->open_slots : open_slots; }
++    // True while the plan-determined structure is shared (append_replay applies);
++    // a mid-shot memo invalidation adopts owned storage and turns this off.
++    bool shared() const { return skeleton != nullptr; }
++    // Event rows appended so far, paired with the per-shot outcomes.
++    EventRowsView live_events() const { return {&events(), boundary.outcomes.size()}; }
++    // Reset for a new shot; with a skeleton, all plan-determined structure is
++    // shared and the per-shot value tables merely clear (capacity retained).
++    void reseat(const ReferenceNetwork& owner, const Bits& sector, const HistorySkeleton* shared) {
++        parent = &owner;
++        skeleton = shared;
++        actual_closed = sector.low(owner.closed.size());
++        previous_x = Bits{};
++        boundary.events.clear();
++        boundary.outcomes.clear();
++        boundary.zero = false;
++        boundary.offset = Bits{};
++        closed_parts.clear();
++        pivots.clear();
++        open_slots.clear();
++        rhs.clear();
++        if(closed_incidence.size() == owner.closed.size())
++            for(auto& list : closed_incidence) list.clear();
++        else closed_incidence.assign(owner.closed.size(), {});
++        physical_incidence_owned.clear();
++        if(!shared) physical_incidence_owned.resize(owner.closed_images.size());
++        contradictions = appended_rows = rhs_updates = 0;
++    }
++    // Mid-shot fallback when the request memo invalidates after this boundary
++    // already bound a skeleton: adopt the structure of the rows appended so far
++    // (live_rows of them) into owned storage and continue on the original
++    // append path. Future-row pivots reset to absent so later appends re-derive
++    // exactly what the skeleton would have contained.
++    void adopt_owned(size_t live_rows) {
++        if(!skeleton) return;
++        boundary.events.assign(skeleton->events.begin(),
++                skeleton->events.begin() + std::min(boundary.outcomes.size(), skeleton->events.size()));
++        pivots = skeleton->pivots;
++        for(auto& slot : pivots)
++            if(slot != absent && slot >= boundary.events.size()) slot = absent;
++        open_slots.assign(skeleton->open_slots.begin(),
++                skeleton->open_slots.begin() + std::min(live_rows, skeleton->open_slots.size()));
++        physical_incidence_owned.clear();
++        physical_incidence_owned.resize(skeleton->physical_incidence.size());
++        for(size_t bit = 0; bit < skeleton->physical_incidence.size(); bit++)
++            for(auto index : skeleton->physical_incidence[bit])
++                if(index < live_rows) physical_incidence_owned[bit].push_back(index);
++        skeleton = nullptr;
++    }
+     void toggle(size_t index) {
+-        auto slot = open_slots[index];
++        auto slot = slot_table()[index];
+         if(slot == absent) {
+             if(rhs[index]) contradictions--;
+             else contradictions++;
+@@ -238,14 +326,20 @@
+         if(frame.x == previous_x) return;
+         auto delta = frame.x ^ previous_x;
+         Bits closed_delta;
+-        xor_rows_prefix(closed_delta, parent.closed_images, delta, parent.closed_images.size());
++        xor_rows_prefix(closed_delta, parent->closed_images, delta, parent->closed_images.size());
+         actual_closed ^= closed_delta;
++        const auto& physical = skeleton ? skeleton->physical_incidence : physical_incidence_owned;
++        // Skeleton incidence lists cover the whole plan schedule; rows not yet
++        // appended take their values from the append-time state instead (exactly
++        // as the production path, whose lists only ever hold appended rows).
+         closed_delta.each([&](size_t bit) {
+-            for(auto index : closed_incidence[bit]) toggle(index);
++            for(auto index : closed_incidence[bit])
++                if(index < rhs.size()) toggle(index);
+         });
+         delta.each([&](size_t bit) {
+-            if(bit < physical_incidence.size())
+-                for(auto index : physical_incidence[bit]) toggle(index);
++            if(bit < physical.size())
++                for(auto index : physical[bit])
++                    if(index < rhs.size()) toggle(index);
+         });
+         previous_x = frame.x;
+         boundary.zero = contradictions != 0;
+@@ -254,24 +348,27 @@
+     // No new factorization, history matrix or resource is constructed here.
+     int value(const Bits& coordinates) const {
+         int result = coordinates.parity_and(actual_closed);
+-        auto row = coordinates >> parent.closed.size();
++        auto row = coordinates >> parent->closed.size();
++        const auto& table = pivot_table();
+         while(!row.empty()) {
+             size_t pivot = row.size() - 1;
+-            if(pivot >= pivots.size() || pivots[pivot] == absent)
++            if(pivot >= table.size() || table[pivot] == absent)
+                 throw std::invalid_argument("terminal reference requires the complete causal history");
+-            size_t slot = pivots[pivot];
+-            row ^= boundary.events[slot];
++            size_t slot = table[pivot];
++            row ^= events()[slot];
+             result ^= boundary.outcomes[slot];
+         }
+         return result;
+     }
+-    void append(const Bits& coordinates, int outcome, const Bits* physical = nullptr) {
++    void append(const Bits& coordinates, int outcome, const Bits* physical = nullptr,
++            HistoryAppendRecord* record = nullptr) {
+         appended_rows++;
+-        auto row = coordinates >> parent.closed.size();
++        auto row = coordinates >> parent->closed.size();
+         int value = outcome ^ coordinates.parity_and(actual_closed);
+         // Only wholly closed certified rows have this physical-frame pullback.
+         const bool direct = row.empty() && physical;
+-        auto closed = direct ? Bits{} : coordinates.low(parent.closed.size());
++        auto closed = direct ? Bits{} : coordinates.low(parent->closed.size());
++        std::vector<size_t> path;
+         while(!row.empty()) {
+             auto pivot = row.size() - 1;
+             if(pivot >= pivots.size() || pivots[pivot] == absent) break;
+@@ -279,8 +376,18 @@
+             row ^= boundary.events[slot];
+             closed ^= closed_parts[slot];
+             value ^= boundary.outcomes[slot];
++            if(record) path.push_back(slot);
+         }
+         size_t index = rhs.size();
++        if(record) {
++            record->path = std::move(path);
++            record->row = row;
++            record->kind = row.empty() ? 0 : 1;
++            record->index = index;
++            record->direct = direct;
++            record->slot = record->kind ? boundary.events.size() : 0;
++            if(physical) record->physical = *physical;
++        }
+         rhs.push_back(value);
+         if(row.empty()) {
+             open_slots.push_back(absent);
+@@ -293,12 +400,34 @@
+             open_slots.push_back(slot);
+             boundary.events.push_back(std::move(row));
+             boundary.outcomes.push_back(value);
+-            closed_parts.push_back(closed);
++            closed_parts.push_back(std::move(closed));
+         }
+-        if(direct) physical->each([&](size_t bit) { physical_incidence.at(bit).push_back(index); });
++        if(direct) physical->each([&](size_t bit) { physical_incidence_owned.at(bit).push_back(index); });
+         else closed.each([&](size_t bit) { closed_incidence[bit].push_back(index); });
+         boundary.zero = contradictions != 0;
+     }
++    // Replay of one recorded append against the bound skeleton: the value and
++    // closed-coordinate arithmetic is the original formula on the recorded
++    // reduction path; structural pushes are supplied by the record.
++    void append_replay(const HistoryAppendRecord& record, const Bits& coordinates, int outcome) {
++        appended_rows++;
++        int value = outcome ^ coordinates.parity_and(actual_closed);
++        auto closed = record.direct ? Bits{} : coordinates.low(parent->closed.size());
++        for(auto slot : record.path) {
++            value ^= boundary.outcomes[slot];
++            closed ^= closed_parts[slot];
++        }
++        rhs.push_back(value);
++        if(record.kind == 1) {
++            boundary.outcomes.push_back(value);
++            closed_parts.push_back(std::move(closed));
++        } else contradictions += value;
++        if(record.direct) {
++            // direct rows live in the skeleton's physical incidence, which
++            // already contains this record's index
++        } else closed.each([&](size_t bit) { closed_incidence[bit].push_back(record.index); });
++        boundary.zero = contradictions != 0;
++    }
+ };
+ // Compose record identity -> physical row -> label coordinates once. Only the
+ // validated observation-generator span may use this extension of the map.
+diff -ruN a/core/magna/native/evaluate/trace_query.hpp b/core/magna/native/evaluate/trace_query.hpp
+--- a/core/magna/native/evaluate/trace_query.hpp	2026-10-16 01:28:09.000000000 +0800
++++ b/core/magna/native/evaluate/trace_query.hpp	2026-11-03 05:54:44.642960500 +0800
+@@ -13,7 +13,10 @@
+ 
+ // Integrate a probability tensor. Its entries are already probabilities (or
+ // signed effects); neither this function nor its callers take a norm squared.
+-inline Scalar boundary_sum(const std::vector<std::pair<Scalar, Ket>>& terms, const std::vector<Bits>& rows,
++// rows accepts any size()/operator[] row view (plain vectors and the C2 live
++// event prefix alike).
++template <class Rows>
++inline Scalar boundary_sum(const std::vector<std::pair<Scalar, Ket>>& terms, const Rows& rows,
+         const std::vector<int>& values, Workspace& ws) {
+     if(rows.size() != values.size()) throw std::invalid_argument("boundary event shape");
+     for(int b : values)
+@@ -45,6 +48,11 @@
+     }
+     return total;
+ }
++// Plain-vector overload keeps braced empty-argument call sites deductible.
++inline Scalar boundary_sum(const std::vector<std::pair<Scalar, Ket>>& terms, const std::vector<Bits>& rows,
++        const std::vector<int>& values, Workspace& ws) {
++    return boundary_sum<std::vector<Bits>>(terms, rows, values, ws);
++}
+ 
+ struct TraceReduction {
+     BoundaryResult result;
+diff -ruN a/core/magna/native/foundation/bits.hpp b/core/magna/native/foundation/bits.hpp
+--- a/core/magna/native/foundation/bits.hpp	2026-10-16 01:28:09.000000000 +0800
++++ b/core/magna/native/foundation/bits.hpp	2026-11-03 06:03:53.410405100 +0800
+@@ -5,11 +5,14 @@
+ #include <cstdint>
+ #include <stdexcept>
+ #include <vector>
++#include "word_pool.hpp"
+ 
+ namespace magic_native {
+ using std::size_t;
+ struct Bits {
+-    std::vector<uint64_t> w;
++    // Word buffers come from the thread-local size-class pool (bc C2 step 3);
++    // identical storage layout and values, recycled across shots.
++    std::vector<uint64_t, PoolAllocator<uint64_t>> w;
+     Bits(uint64_t v = 0) {
+         if(v) w.push_back(v);
+     }
+diff -ruN a/core/magna/native/foundation/causal_knowledge.hpp b/core/magna/native/foundation/causal_knowledge.hpp
+--- a/core/magna/native/foundation/causal_knowledge.hpp	2026-10-16 01:28:09.000000000 +0800
++++ b/core/magna/native/foundation/causal_knowledge.hpp	2026-11-03 00:03:56.778926400 +0800
+@@ -2,6 +2,7 @@
+ // Compilation, evaluation and causal scheduling share these classical types.
+ #pragma once
+ #include "bits.hpp"
++#include <limits>
+ #include <map>
+ #include <optional>
+ #include <string>
+@@ -10,6 +11,23 @@
+     std::vector<Bits> pending;
+     std::vector<std::pair<std::optional<size_t>, int>> outputs;
+ };
++// Population-time trace of one request/observe round (bc C2 memo). reduce()
++// and insert() consult only row masks (pivots and basis masks), never sampled
++// values, so the recorded decomposition can be replayed bit-exactly on later
++// shots whose expression masks follow the same plan-determined schedule.
++struct RequestRecord {
++    static constexpr size_t none = std::numeric_limits<size_t>::max();
++    std::vector<Bits> masks;  // request expression masks (plan constants)
++    std::vector<std::vector<size_t>> known_rows;  // per mask: basis rows XORed into the known value
++    std::vector<size_t> pending_of;  // per mask: first-seen pending index, or none when residual empty
++    std::vector<Bits> pending;  // residual masks in first-seen order
++    std::vector<char> pending_new;  // per pending: 1 => observe inserts a new basis row
++    std::vector<Bits> pending_rows;  // per new pending: the inserted basis row mask (re-reduced
++    // against rows appended earlier in the same observe; can differ from the pending mask)
++    std::vector<std::vector<size_t>> pending_path;  // per pending: reduce path (value rows); dependent
++    // pendings double it as their consistency check
++    size_t basis_before = 0;  // basis size when the round's request ran
++};
+ struct CausalKnowledge {
+     std::vector<Bits> rows;
+     std::vector<int> values;
+@@ -18,7 +36,7 @@
+     static constexpr size_t no_pivot = std::numeric_limits<size_t>::max();
+     std::vector<size_t> pivots;
+     std::vector<std::pair<Bits, int>> basis;
+-    std::pair<Bits, int> reduce(Bits mask, int bit = 0) const {
++    std::pair<Bits, int> reduce(Bits mask, int bit = 0, std::vector<size_t>* path = nullptr) const {
+         size_t words = mask.w.size();
+         while(words) {
+             auto pivot = 64 * (words - 1) + 63 - __builtin_clzll(mask.w[words - 1]);
+@@ -28,13 +46,14 @@
+             // Track that length locally and canonicalize just once on return.
+             for(size_t j = 0; j < words; j++) mask.w[j] ^= row.first.w[j];
+             bit ^= row.second;
++            if(path) path->push_back(pivots[pivot]);
+             while(words && !mask.w[words - 1]) words--;
+         }
+         mask.w.resize(words);
+         return {std::move(mask), bit};
+     }
+-    std::pair<bool, int> insert(const Bits& mask, int bit = 0) {
+-        auto [residual, value] = reduce(mask, bit);
++    std::pair<bool, int> insert(const Bits& mask, int bit = 0, std::vector<size_t>* path = nullptr) {
++        auto [residual, value] = reduce(mask, bit, path);
+         if(residual.empty()) return {false, value};
+         auto pivot = residual.size() - 1;
+         if(pivot >= pivots.size()) pivots.resize(pivot + 1, no_pivot);
+@@ -42,7 +61,7 @@
+         basis.push_back({std::move(residual), value});
+         return {true, value};
+     }
+-    CausalRequest request(const std::vector<std::pair<Bits, int>>& expressions) const {
++    CausalRequest request(const std::vector<std::pair<Bits, int>>& expressions, RequestRecord* record = nullptr) const {
+         CausalRequest request;
+         request.outputs.reserve(expressions.size());
+         // Sorted references deduplicate equal residuals without owning a
+@@ -55,8 +74,22 @@
+         std::vector<size_t> indices;
+         std::map<const Bits*, size_t, PendingLess> large_indices;
+         BitsLess less;
+-        for(const auto& [mask, offset] : expressions) {
+-            auto [residual, known] = reduce(mask);
++        std::vector<size_t> path;
++        if(record) {
++            record->masks.clear();
++            record->masks.reserve(expressions.size());
++            record->known_rows.assign(expressions.size(), {});
++            record->pending_of.assign(expressions.size(), RequestRecord::none);
++            record->pending.clear();
++            record->basis_before = basis.size();
++        }
++        for(size_t e = 0; e < expressions.size(); e++) {
++            const auto& mask = expressions[e].first;
++            const int offset = expressions[e].second;
++            if(record) record->masks.push_back(mask);
++            path.clear();
++            auto [residual, known] = record ? reduce(mask, 0, &path) : reduce(mask);
++            if(record) record->known_rows[e] = path;
+             if(residual.empty()) {
+                 request.outputs.push_back({{}, offset ^ known});
+                 continue;
+@@ -65,6 +98,7 @@
+                 // This bound keeps every pointer key stable for this request.
+                 request.pending.reserve(expressions.size());
+                 if(small) indices.reserve(expressions.size());
++                if(record) record->pending.reserve(expressions.size());
+             }
+             size_t index;
+             if(small) {
+@@ -73,26 +107,52 @@
+                 if(found == indices.end() || less(residual, request.pending[*found])) {
+                     index = request.pending.size();
+                     indices.insert(found, index);
++                    if(record) record->pending.push_back(residual);
+                     request.pending.push_back(std::move(residual));
+                 } else index = *found;
+             } else {
+                 auto found = large_indices.lower_bound(&residual);
+                 if(found == large_indices.end() || less(residual, *found->first)) {
+                     index = request.pending.size();
++                    if(record) record->pending.push_back(residual);
+                     request.pending.push_back(std::move(residual));
+                     large_indices.emplace_hint(found, &request.pending.back(), index);
+                 } else index = found->second;
+             }
++            if(record) record->pending_of[e] = index;
+             request.outputs.push_back({index, offset ^ known});
+         }
+         return request;
+     }
+-    std::vector<int> observe(const CausalRequest& request, const Bits& word) {
++    std::vector<int> observe(const CausalRequest& request, const Bits& word, RequestRecord* record = nullptr) {
+         if(word.size() > request.pending.size()) throw std::invalid_argument("sampled word outside requested labels");
++        if(record) {
++            record->pending_new.assign(request.pending.size(), 0);
++            record->pending_rows.assign(request.pending.size(), {});
++            record->pending_path.assign(request.pending.size(), {});
++        }
++        std::vector<size_t> path;
+         for(size_t j = 0; j < request.pending.size(); j++) {
+             const auto& mask = request.pending[j];
+             int bit = word.bit(j);
+-            auto [added, value] = insert(mask, bit);
++            bool added = false;
++            int value = 0;
++            if(record) {  // same arithmetic as insert(), with the decomposition retained
++                path.clear();
++                auto [residual, known] = reduce(mask, bit, &path);
++                value = known;
++                record->pending_path[j] = path;
++                if(residual.empty()) {  // dependent: the path values must reproduce bit
++                } else {
++                    added = true;
++                    record->pending_new[j] = 1;
++                    record->pending_rows[j] = residual;
++                    auto pivot = residual.size() - 1;
++                    if(pivot >= pivots.size()) pivots.resize(pivot + 1, no_pivot);
++                    pivots[pivot] = basis.size();
++                    basis.push_back({std::move(residual), value});
++                }
++            } else std::tie(added, value) = insert(mask, bit);
+             if(added) {
+                 rows.push_back(mask);
+                 values.push_back(bit);
+diff -ruN a/core/magna/native/foundation/scalar.hpp b/core/magna/native/foundation/scalar.hpp
+--- a/core/magna/native/foundation/scalar.hpp	2026-10-16 01:28:09.000000000 +0800
++++ b/core/magna/native/foundation/scalar.hpp	2026-11-03 06:04:24.746133000 +0800
+@@ -7,6 +7,7 @@
+ #include <stdexcept>
+ #include <utility>
+ #include <vector>
++#include "word_pool.hpp"
+ 
+ namespace magic_native {
+ using std::size_t;
+@@ -16,7 +17,9 @@
+ // Signed magnitude, base 2^32. No narrowing fast path or silent overflow.
+ struct Integer {
+     bool neg = false;
+-    std::vector<uint32_t> d;
++    // Limb buffers come from the thread-local size-class pool (bc C2 step 3);
++    // same values, recycled storage.
++    std::vector<uint32_t, PoolAllocator<uint32_t>> d;
+     Integer(int64_t x = 0) {
+         neg = x < 0;
+         uint64_t a = neg ? uint64_t(-(x + 1)) + 1 : uint64_t(x);
+diff -ruN a/core/magna/native/foundation/word_pool.hpp b/core/magna/native/foundation/word_pool.hpp
+--- a/core/magna/native/foundation/word_pool.hpp	1970-01-01 08:00:00.000000000 +0800
++++ b/core/magna/native/foundation/word_pool.hpp	2026-11-03 06:03:47.610564100 +0800
+@@ -0,0 +1,88 @@
++// Thread-confined size-class free lists for the GF(2) word buffers and the
++// Integer limb buffers (bc C2 step 3). The causal timeline's per-shot Bits and
++// Integer churn then recycles hot memory instead of hitting the global heap
++// on every vector growth, which is both single-core allocation cost and the
++// measured multicore bandwidth/allocator wall. Values stored are untouched:
++// only storage sourcing changes, so every arithmetic result is bit-identical.
++// The allocator is stateless (all instances compare equal), so containers
++// interoperate exactly as with std::allocator.
++#pragma once
++#include <array>
++#include <cstddef>
++#include <cstdlib>
++#include <cstdint>
++#include <new>
++#include <type_traits>
++
++namespace magic_native {
++namespace word_pool_detail {
++// Classes at 16 << k bytes, k in [0, 20]; larger requests bypass the pool.
++inline constexpr size_t classes = 21;
++inline constexpr size_t base_bytes = 16;
++inline constexpr size_t max_retained = 1024;  // blocks kept per class
++
++struct Pool {
++    std::array<std::vector<void*>, classes> lists;
++    ~Pool() {
++        for(auto& list : lists)
++            for(void* block : list) std::free(block);
++    }
++};
++inline thread_local Pool pool;
++
++inline size_t class_of(size_t bytes) {
++    size_t k = 0;
++    while((base_bytes << k) < bytes && k + 1 < classes) k++;
++    return (base_bytes << k) >= bytes ? k : size_t(-1);
++}
++} // namespace word_pool_detail
++
++template <class T>
++struct PoolAllocator {
++    using value_type = T;
++    using propagate_on_container_move_assignment = std::true_type;
++    template <class U>
++    struct rebind {
++        using other = PoolAllocator<U>;
++    };
++    PoolAllocator() = default;
++    template <class U>
++    PoolAllocator(const PoolAllocator<U>&) {}
++    T* allocate(size_t n) {
++        size_t bytes = n * sizeof(T);
++        size_t k = word_pool_detail::class_of(bytes);
++        if(k != size_t(-1)) {
++            const size_t block = word_pool_detail::base_bytes << k;
++            auto& list = word_pool_detail::pool.lists[k];
++            if(!list.empty()) {
++                void* found = list.back();
++                list.pop_back();
++                return static_cast<T*>(found);
++            }
++            if(void* fresh = std::malloc(block)) return static_cast<T*>(fresh);
++        } else if(void* fresh = std::malloc(bytes ? bytes : 1)) {
++            return static_cast<T*>(fresh);
++        }
++        throw std::bad_alloc();
++    }
++    void deallocate(T* p, size_t n) noexcept {
++        size_t bytes = n * sizeof(T);
++        size_t k = word_pool_detail::class_of(bytes);
++        if(k == size_t(-1)) {
++            std::free(p);
++            return;
++        }
++        auto& list = word_pool_detail::pool.lists[k];
++        if(list.size() < word_pool_detail::max_retained) list.push_back(p);
++        else std::free(p);
++    }
++};
++template <class A, class B>
++inline bool operator==(const PoolAllocator<A>&, const PoolAllocator<B>&) {
++    return true;
++}
++template <class A, class B>
++inline bool operator!=(const PoolAllocator<A>&, const PoolAllocator<B>&) {
++    return false;
++}
++} // namespace magic_native
+diff -ruN a/core/magna/native/runtime/affine_proposal.hpp b/core/magna/native/runtime/affine_proposal.hpp
+--- a/core/magna/native/runtime/affine_proposal.hpp	2026-10-16 01:28:09.000000000 +0800
++++ b/core/magna/native/runtime/affine_proposal.hpp	2026-11-03 05:53:48.372919400 +0800
+@@ -5,7 +5,8 @@
+ #include "../evaluate/reference_network.hpp"
+ #include "marginal.hpp"
+ namespace magic_native {
+-inline Ket project_support(const Ket& support, const std::vector<Bits>& keep, const std::vector<Bits>& events,
++template <class Events>
++inline Ket project_support(const Ket& support, const std::vector<Bits>& keep, const Events& events,
+         const std::vector<int>& values) {
+     Ket out;
+     out.width = keep.size();
+@@ -65,6 +66,12 @@
+     const ResourceCertificate* certificate = nullptr;
+     const PhaseContraction* contraction = nullptr;
+     std::vector<Bits> sector_signs, bra_phase, ket_phase;
++    // Session-init templates (bc C2 step 2): everything in a session ctor that
++    // is a pure function of the plan, precomputed once so per-shot reseats are
++    // capacity-preserving assignments plus the sector-dependent arithmetic.
++    Quadratic quadratic_template;
++    std::optional<PhaseResource> resource_template;
++    PhaseTensor tensor_template;
+     explicit SamplingNetworkPlan(std::shared_ptr<const ReferenceNetwork> reference) : parent(std::move(reference)) {
+         const auto& n = *parent->reference;
+         certificate = n.fixed_certificate();
+@@ -83,6 +90,12 @@
+                 bra_phase = n.maps->bra_reduced;
+                 ket_phase = n.maps->ket_reduced;
+             }
++            if(!contraction) {
++                resource_template = certificate->reference;
++                quadratic_template = {0, resource_template->quotient.linear, resource_template->quotient.upper};
++                tensor_template = n.restricted.clifford;
++                tensor_template.boundary.resize(n.boundary.keep.size());
++            }
+         }
+     }
+     size_t payload_bytes() const {
+@@ -90,8 +103,9 @@
+     }
+ };
+ struct SamplingNetworkSession {
+-    const SamplingNetworkPlan& prepared;
+-    const BoundaryTracePlan& plan;
++    // Pointers (not references) so pooled sessions can reseat per shot.
++    const SamplingNetworkPlan* prepared = nullptr;
++    const BoundaryTracePlan* plan = nullptr;
+     ReferenceHistoryBoundary committed;
+     ReferenceBoundary query_scratch;
+     Bits base, bra_after, ket_after;
+@@ -109,10 +123,37 @@
+     size_t geometry_updates = 0, geometry_reuses = 0, term_visits = 0, tensor_expansions = 0;
+     size_t resource_constructions = 0, coordinate_constructions = 0;
+     bool zero = false;
+-    SamplingNetworkSession(const SamplingNetworkPlan& prepared, const BoundaryTracePlan& plan, const Bits& sector)
+-        : prepared(prepared), plan(plan), committed(*prepared.parent, sector) {
+-        common.exponents = plan.compiled.plan.magic;
+-        const auto& n = *prepared.parent->reference;
++    SamplingNetworkSession() = default;
++    SamplingNetworkSession(const SamplingNetworkPlan& prepared, const BoundaryTracePlan& plan, const Bits& sector,
++            const HistorySkeleton* skeleton = nullptr) {
++        reseat(prepared, plan, sector, skeleton);
++    }
++    // Re-initialize for a new shot: identical arithmetic to the constructor,
++    // with allocations reused (assign keeps vector capacity) and the committed
++    // boundary optionally bound to the plan-level skeleton.
++    void reseat(const SamplingNetworkPlan& owner, const BoundaryTracePlan& trace, const Bits& sector,
++            const HistorySkeleton* skeleton) {
++        prepared = &owner;
++        plan = &trace;
++        committed.reseat(*owner.parent, sector, skeleton);
++        query_scratch = ReferenceBoundary{};
++        base = Bits{};
++        bra_after = Bits{};
++        ket_after = Bits{};
++        previous = Frame{};
++        common_previous = Frame{};
++        common.exponents = trace.compiled.plan.magic;
++        quadratic = Quadratic{};
++        resource.reset();
++        tensor = PhaseTensor{};
++        constant = 0;
++        elimination = nullptr;
++        changed_elimination.reset();
++        transported_terms.reset();
++        geometry_updates = geometry_reuses = term_visits = tensor_expansions = 0;
++        resource_constructions = coordinate_constructions = 0;
++        zero = false;
++        const auto& n = *owner.parent->reference;
+         Bits rhs;
+         for(size_t j = 0; j < sector.size(); j++)
+             if(sector.bit(j)) rhs.set(j);
+@@ -123,16 +164,15 @@
+             return;
+         }
+         auto shift = n.event_support->factor.solve(rhs);
+-        if(!prepared.certificate) return;
+-        if(prepared.contraction) quadratic = prepared.contraction->pulled_reference;
++        if(!owner.certificate) return;
++        if(owner.contraction) quadratic = owner.contraction->pulled_reference;
+         else {
+-            resource = prepared.certificate->reference;
+-            quadratic = {0, resource->quotient.linear, resource->quotient.upper};
+-            tensor = n.restricted.clifford;
+-            tensor.boundary.resize(n.boundary.keep.size());
++            resource = owner.resource_template;
++            quadratic = owner.quadratic_template;
++            tensor = owner.tensor_template;
+         }
+         for(size_t j = 0; j < quadratic.linear.size(); j++)
+-            quadratic.linear[j] = mod4(quadratic.linear[j] + 2 * prepared.sector_signs[j].parity_and(shift));
++            quadratic.linear[j] = mod4(quadratic.linear[j] + 2 * owner.sector_signs[j].parity_and(shift));
+         constant = mod8(n.restricted.clifford.constant + n.phase_constant +
+                 2 * qvalue(shift, n.traced.clifford.linear, n.traced.clifford.upper));
+         for(size_t j = 0; j < n.boundary.keep.size(); j++)
+@@ -147,27 +187,27 @@
+                     n.reference_exponents[j] * ((ket ? -1 : 1) - (n.ket_offsets[j] ? -1 : 1)));
+             constant = mod8(constant + n.reference_exponents[j] * (ket - n.ket_offsets[j] - bra + n.bra_offsets[j]));
+         }
+-        if(prepared.contraction) elimination = &prepared.contraction->clifford;
++        if(owner.contraction) elimination = &owner.contraction->clifford;
+     }
+     void phase_update(size_t j, int bra, int ket) {
+         auto add = [&](const Bits& row, int coefficient) {
+             if(mod8(coefficient)) phase_add_even(quadratic.linear, quadratic.upper, {{row, mod8(coefficient)}});
+         };
+-        if(prepared.bra_phase[j] == prepared.ket_phase[j]) add(prepared.bra_phase[j], bra + ket);
++        if(prepared->bra_phase[j] == prepared->ket_phase[j]) add(prepared->bra_phase[j], bra + ket);
+         else {
+-            add(prepared.bra_phase[j], bra);
+-            add(prepared.ket_phase[j], ket);
++            add(prepared->bra_phase[j], bra);
++            add(prepared->ket_phase[j], ket);
+         }
+     }
+     void update_common(const Frame& frame) {
+         if(zero) return;
+-        const size_t physical = plan.compiled.plan.physical;
++        const size_t physical = plan->compiled.plan.physical;
+         auto changed = (frame.x ^ common_previous.x) | (frame.z ^ common_previous.z);
+         changed.each([&](size_t bit) {
+             if(bit >= physical && bit < physical + common.exponents.size()) {
+                 size_t j = bit - physical;
+                 common.exponents[j] =
+-                        mod8((frame.x.bit(bit) ? -plan.compiled.plan.magic[j] : plan.compiled.plan.magic[j]) +
++                        mod8((frame.x.bit(bit) ? -plan->compiled.plan.magic[j] : plan->compiled.plan.magic[j]) +
+                                 4 * frame.z.bit(bit));
+             }
+         });
+@@ -175,14 +215,14 @@
+     }
+     void update(const Frame& frame) {
+         update_common(frame);
+-        if(!prepared.certificate || zero) return;
+-        const auto& n = *prepared.parent->reference;
++        if(!prepared->certificate || zero) return;
++        const auto& n = *prepared->parent->reference;
+         auto changed = (frame.x ^ previous.x) | (frame.z ^ previous.z);
+         for(auto bit : changed.indices())
+             if(bit >= n.physical && bit < n.physical + n.magic.size()) {
+                 size_t j = bit - n.physical;
+                 auto exponent = [&](const Frame& f) {
+-                    return mod8((f.x.bit(bit) ? -plan.compiled.plan.magic[j] : plan.compiled.plan.magic[j]) +
++                    return mod8((f.x.bit(bit) ? -plan->compiled.plan.magic[j] : plan->compiled.plan.magic[j]) +
+                             4 * f.z.bit(bit));
+                 };
+                 int delta = common.exponents[j] - exponent(previous);
+@@ -195,7 +235,7 @@
+         previous = frame;
+         if(!elimination) return;
+         if(!elimination->matches(quadratic)) {
+-            changed_elimination.emplace(prepared.contraction->columns, quadratic);
++            changed_elimination.emplace(prepared->contraction->columns, quadratic);
+             elimination = &*changed_elimination;
+             geometry_updates++;
+         } else geometry_reuses++;
+@@ -211,7 +251,7 @@
+         if(transported_terms && frame.x == previous.x && frame.z == previous.z) return *transported_terms;
+         Workspace ws;
+         tensor_expansions++;
+-        if(prepared.certificate) {
++        if(prepared->certificate) {
+             update(frame);
+             if(zero) {
+                 transported_terms.emplace();
+@@ -221,15 +261,15 @@
+             resource->quotient.upper = quadratic.upper;
+             tensor.constant = constant;
+             for(size_t j = 0; j < tensor.boundary.size(); j++) tensor.boundary[j].second = base.bit(j);
+-            transported_terms = phase_states(tensor, *resource, ws, plan.limits);
++            transported_terms = phase_states(tensor, *resource, ws, plan->limits);
+         } else {
+             // A changed algebraic coordinate domain uses its established
+             // certificate route; it is not selected by quotient size or purpose.
+             std::vector<int> caps;
+             const auto& actual = actual_closed(frame);
+-            for(size_t j = 0; j < prepared.parent->closed.size(); j++) caps.push_back(actual.bit(j));
+-            auto result = prepared.parent->reference->evaluate(
+-                    frame, plan.compiled.plan.magic, caps, false, ws, plan.limits, &plan.database, true, &common);
++            for(size_t j = 0; j < prepared->parent->closed.size(); j++) caps.push_back(actual.bit(j));
++            auto result = prepared->parent->reference->evaluate(
++                    frame, plan->compiled.plan.magic, caps, false, ws, plan->limits, &plan->database, true, &common);
+             resource_constructions += result.diagnostics.resource_constructions;
+             coordinate_constructions += result.diagnostics.phase_coordinate_constructions;
+             transported_terms = std::move(result.terms);
+@@ -240,25 +280,26 @@
+     Ket support(const Frame& frame, const std::vector<Bits>& keep, const std::vector<Bits>& events,
+             const std::vector<int>& values) {
+         return support_coordinates(
+-                frame, {prepared.parent->coordinates(keep)}, {prepared.parent->coordinates(events)}, values);
++                frame, {prepared->parent->coordinates(keep)}, {prepared->parent->coordinates(events)}, values);
+     }
+     Ket support_coordinates(const Frame& frame, const ReferenceRows& keep, const ReferenceRows& events,
+             const std::vector<int>& values) {
+-        const auto& parent = *prepared.parent;
++        const auto& parent = *prepared->parent;
+         auto boundary = parent.project_coordinates(keep, events, values, actual_closed(frame));
+         return support_projected(frame, keep.labels.size(), boundary.keep, boundary.events, boundary.outcomes,
+                 boundary.offset, boundary.zero);
+     }
++    template <class Events>
+     Ket support_projected(const Frame& frame, size_t width, const std::vector<Bits>& keep,
+-            const std::vector<Bits>& events, const std::vector<int>& values, const Bits& offset, bool empty) {
+-        const auto& parent = *prepared.parent;
++            const Events& events, const std::vector<int>& values, const Bits& offset, bool empty) {
++        const auto& parent = *prepared->parent;
+         if(empty) {
+             Ket support;
+             support.width = width;
+             support.zero = true;
+             return support;
+         }
+-        if(prepared.contraction) {
++        if(prepared->contraction) {
+             update(frame);
+             Ket support;
+             if(zero) support.zero = true;
+@@ -289,21 +330,22 @@
+         out.keep.clear();
+         out.offset = parities(keep.labels, actual_closed(frame));
+         out.keep.reserve(keep.labels.size());
+-        for(const auto& row : keep.labels) out.keep.push_back(row >> prepared.parent->closed.size());
++        for(const auto& row : keep.labels) out.keep.push_back(row >> prepared->parent->closed.size());
+         return out;
+     }
+     Ket support_committed(const Frame& frame, const ReferenceRows& keep) {
+         const auto& query = query_boundary(frame, keep);
+         const auto& b = committed.boundary;
+-        return support_projected(frame, keep.labels.size(), query.keep, b.events, b.outcomes, query.offset, b.zero);
++        return support_projected(frame, keep.labels.size(), query.keep, committed.live_events(), b.outcomes,
++                query.offset, b.zero);
+     }
+     StabilizerTerms weighted(const Frame& frame) {
+         update(frame);
+         if(zero) return {};
+-        auto k = elimination->evaluate(prepared.parent->reference->boundary.keep.size(), base, quadratic.linear,
+-                prepared.parent->reference->restricted.clifford.power, constant);
++        auto k = elimination->evaluate(prepared->parent->reference->boundary.keep.size(), base, quadratic.linear,
++                prepared->parent->reference->restricted.clifford.power, constant);
+         StabilizerTerms terms;
+-        if(!k.zero) terms.emplace_back(resource_entries(prepared.certificate->reference)[0].coefficient, std::move(k));
++        if(!k.zero) terms.emplace_back(resource_entries(prepared->certificate->reference)[0].coefficient, std::move(k));
+         return terms;
+     }
+     BoundaryResult query_committed(const Frame& frame, const ReferenceRows& keep) {
+@@ -313,10 +355,12 @@
+         result.tensor.output_count = keep.labels.size();
+         if(!b.zero) {
+             Workspace ws;
+-            if(prepared.contraction) {
++            if(prepared->contraction) {
+                 auto terms = weighted(frame);
+-                result.terms = contract_probability_terms(terms, query.keep, b.events, b.outcomes, ws);
+-            } else result.terms = contract_probability_terms(expanded(frame), query.keep, b.events, b.outcomes, ws);
++                result.terms = contract_probability_terms(terms, query.keep, committed.live_events(), b.outcomes, ws);
++            } else
++                result.terms =
++                        contract_probability_terms(expanded(frame), query.keep, committed.live_events(), b.outcomes, ws);
+             for(auto& [coefficient, k] : result.terms) k.base ^= query.offset;
+         }
+         result.tensor.zero = result.terms.empty();
+@@ -327,20 +371,20 @@
+         const auto& b = committed.boundary;
+         if(b.zero) return {};
+         Workspace ws;
+-        if(prepared.contraction) {
++        if(prepared->contraction) {
+             auto terms = weighted(frame);
+-            return boundary_sum(terms, b.events, b.outcomes, ws);
++            return boundary_sum(terms, committed.live_events(), b.outcomes, ws);
+         }
+-        return boundary_sum(expanded(frame), b.events, b.outcomes, ws);
++        return boundary_sum(expanded(frame), committed.live_events(), b.outcomes, ws);
+     }
+     Scalar mass_coordinates(const Frame& frame, const ReferenceRows& events, const std::vector<int>& values) {
+-        const auto& parent = *prepared.parent;
++        const auto& parent = *prepared->parent;
+         StabilizerTerms terms;
+         auto boundary = parent.project_coordinates({}, events, values, actual_closed(frame));
+         if(boundary.zero) return {};
+-        if(prepared.contraction) terms = weighted(frame);
++        if(prepared->contraction) terms = weighted(frame);
+         Workspace ws;
+-        return boundary_sum(prepared.contraction ? terms : expanded(frame), boundary.events, boundary.outcomes, ws);
++        return boundary_sum(prepared->contraction ? terms : expanded(frame), boundary.events, boundary.outcomes, ws);
+     }
+ };
+ } // namespace magic_native
+diff -ruN a/core/magna/native/runtime/file_execution.hpp b/core/magna/native/runtime/file_execution.hpp
+--- a/core/magna/native/runtime/file_execution.hpp	2026-11-03 06:26:06.902566100 +0800
++++ b/core/magna/native/runtime/file_execution.hpp	2026-11-03 05:45:53.176972000 +0800
+@@ -4,7 +4,9 @@
+ #include "affine_proposal.hpp"
+ #include "sampling.hpp"
+ #include "marginal.hpp"
++#include "request_memo.hpp"
+ #include <atomic>
++#include <exception>
+ #include <functional>
+ #include <thread>
+ namespace magic_native {
+@@ -472,9 +474,35 @@
+             plans.clear();
+             resources.clear();
+             complete = false;
++            request_memo_engine = nullptr;
++            request_memo = CausalRequestMemo{};  // schedules die with their plans
+         }
+         limits = std::move(updated);
+     }
++    // C2 request memo: the round schedule is plan-determined, so it is recorded
++    // on the first shot per engine and replayed afterwards. The engine identity
++    // guard covers plan-cache eviction and recompilation.
++    CausalRequestMemo request_memo;
++    const void* request_memo_engine = nullptr;
++    size_t sample_depth = 0;  // >1 while a controller re-enters sample() nested
++    // C2 session pool: sessions are re-seated per shot (skeleton + templates),
++    // so their allocations survive across shots. Depth-indexed like the memo.
++    std::vector<std::unique_ptr<SamplingNetworkSession>> session_pool;
++    SamplingNetworkSession* acquire_session() {
++        if(session_pool.empty()) return new SamplingNetworkSession();
++        auto held = std::move(session_pool.back());
++        session_pool.pop_back();
++        return held.release();
++    }
++    void release_session(SamplingNetworkSession* session) {
++        session_pool.emplace_back(session);
++    }
++    void adopt_request_memo(const void* engine_id) {
++        if(request_memo_engine != engine_id) {
++            request_memo_engine = engine_id;
++            request_memo = CausalRequestMemo{};
++        } else request_memo.begin_shot();
++    }
+     ActualNoise draw(const ExecutionHooks& hooks, std::vector<int64_t>* captured = nullptr) const {
+         if(noise.categories.empty()) return {};
+         auto selected = draw_noise(noise, hooks.seed(), true, true);
+@@ -597,13 +625,35 @@
+         std::shared_ptr<FileBoundary> engine;
+         Bits sector;
+         Scalar sampled_mass{1};
+-        std::optional<SamplingNetworkSession> session;
+         ShotCapture* capture = nullptr;
+         const ShotReplay* replay = nullptr;
+         int round_kind = 0;
++        // The outermost sample() on this run owns the request-memo cursor; a
++        // controller that re-enters sample() nested runs the uninstrumented
++        // path and leaves the outer shot's schedule untouched.
++        bool memo_owner = false;
++        SamplingNetworkSession* session = nullptr;
+ 
+         CausalSample(CompiledExperiment& run, const ExecutionHooks& hooks, bool supplied)
+-            : run(run), hooks(hooks), supplied(supplied) {}
++            : run(run), hooks(hooks), supplied(supplied) {
++            memo_owner = (run.sample_depth++ == 0);
++        }
++        ~CausalSample() {
++            if(memo_owner) {
++                auto& memo = run.request_memo;
++                const bool clean = std::uncaught_exceptions() == 0;
++                memo.end_shot();
++                if(clean && memo.valid && memo.populated) {
++                    // A completed population shot proves the committed skeleton.
++                    rebuild_history_skeleton(memo.rounds, memo.skeleton);
++                    memo.skeleton_ready = true;
++                }
++                run.sample_depth--;
++            }
++            if(session) run.release_session(session);
++        }
++        CausalSample(const CausalSample&) = delete;
++        CausalSample& operator=(const CausalSample&) = delete;
+ 
+         void initialize() {
+             // Supplied draws are candidates, as in exact categorical enumeration.
+@@ -617,6 +667,7 @@
+                     }
+                 }
+             engine = run.plans.get(run.source.stage("recovery"));
++            if(memo_owner) run.adopt_request_memo(engine.get());
+             protocol_assignment.apply(engine->feedback_constant);
+             protocol_assignment.append(engine->plan->compiled.plan,
+                     engine->pack(run.source.original_faults(result.noise), result.noise.flips).faults);
+@@ -652,13 +703,60 @@
+         void prepare_session() {
+             if(run.history) {
+                 auto tick = std::chrono::steady_clock::now();
+-                session.emplace(*run.history, *engine->plan, sector);
++                const auto& memo = run.request_memo;
++                const HistorySkeleton* skeleton =
++                        memo.valid && memo.skeleton_ready && memo_owner ? &memo.skeleton : nullptr;
++                session = run.acquire_session();
++                session->reseat(*run.history, *engine->plan, sector, skeleton);
+                 run.context.support_seconds +=
+                         std::chrono::duration<double>(std::chrono::steady_clock::now() - tick).count();
+             }
+         }
+         std::vector<int> inputs(const std::vector<std::pair<Bits, int>>& expressions, const std::string&) {
+-            auto request = known.request(expressions);
++            // C2 request memo: the schedule of expression masks, residual
++            // decomposition and record row labels is plan-determined; later
++            // shots replay the recorded structure (validated round by round)
++            // and recompute every value with the original formulas.
++            CausalRequestMemo& memo = run.request_memo;
++            RequestMemoRound* populate = nullptr;       // recording this round (first shots)
++            const RequestMemoRound* schedule = nullptr;  // replaying a recorded round
++            if(memo_owner && memo.valid) {
++                if(memo.cursor < memo.filled) {
++                    const auto& candidate = memo.rounds[memo.cursor];
++                    bool same = candidate.structure.basis_before == known.basis.size() &&
++                                candidate.structure.masks.size() == expressions.size();
++                    for(size_t j = 0; same && j < expressions.size(); j++)
++                        same = candidate.structure.masks[j] == expressions[j].first;
++                    if(same) schedule = &candidate;
++                    else {
++                        // adopt the shared structure before it is discarded
++                        if(session) session->committed.adopt_owned(session->committed.rhs.size());
++                        memo.invalidate();
++                    }
++                } else if(memo.cursor == memo.rounds.size()) {
++                    memo.rounds.emplace_back();
++                    populate = &memo.rounds.back();
++                    memo.populated = true;
++                } else {  // tail of an aborted population shot
++                    if(session) session->committed.adopt_owned(session->committed.rhs.size());
++                    memo.invalidate();
++                }
++            }
++            CausalRequest decomposed;
++            std::vector<std::pair<std::optional<size_t>, int>> replayed_outputs;
++            if(schedule) {
++                replayed_outputs.reserve(expressions.size());
++                for(size_t j = 0; j < expressions.size(); j++) {
++                    int known_bit = 0;
++                    for(auto index : schedule->structure.known_rows[j]) known_bit ^= known.basis[index].second;
++                    replayed_outputs.push_back({schedule->structure.pending_of[j] == RequestRecord::none
++                                    ? std::optional<size_t>{}
++                                    : std::optional<size_t>{schedule->structure.pending_of[j]},
++                            expressions[j].second ^ known_bit});
++                }
++            } else decomposed = known.request(expressions, populate ? &populate->structure : nullptr);
++            const auto& pending = schedule ? schedule->structure.pending : decomposed.pending;
++            const auto& outputs = schedule ? replayed_outputs : decomposed.outputs;
+             Bits word;
+             ReferenceRows rows;
+             const ShotRound* replayed = nullptr;
+@@ -668,14 +766,18 @@
+                 replayed = &replay->rounds[replay->round_index++];
+             }
+             bool drawn = false;
+-            if(!request.pending.empty()) {
++            if(!pending.empty()) {
+                 const auto& frame = protocol_assignment.frame;
+                 auto reference_network = run.prepare_reference_network(*engine, "sampling");
+                 const auto& record_map = engine->reference_records.at("sampling");
+-                rows = record_map(request.pending);
++                if(schedule) rows.labels = schedule->labels.labels;
++                else {
++                    rows = record_map(pending);
++                    if(populate) populate->labels = rows;
++                }
+                 session->committed.synchronize(frame);
+                 auto affine = record_map.affine_values(
+-                        request.pending, rows, reference_network->closed.size(), frame, sector);
++                        pending, rows, reference_network->closed.size(), frame, sector);
+                 if(affine) {
+                     word = *affine;
+                     if(replayed && (replayed->drawn || replayed->word != *affine))
+@@ -702,8 +804,8 @@
+                             word = replayed->word;
+                         } else {
+                             StabilizerTerms uniform{{Scalar(1), std::move(support)}};
+-                            word = hooks.branch ? hooks.branch(uniform, request.pending.size())
+-                                                : sample_boundary(uniform, request.pending.size(), hooks.seed());
++                            word = hooks.branch ? hooks.branch(uniform, pending.size())
++                                                : sample_boundary(uniform, pending.size(), hooks.seed());
+                         }
+                     } else if(replayed && replayed->drawn)
+                         throw std::invalid_argument("bc replay: unexpected sampled word");
+@@ -719,32 +821,70 @@
+                     if(replayed) {
+                         if(!replayed->drawn) throw std::invalid_argument("bc replay: missing sampled word");
+                         word = replayed->word;
+-                        sampled_mass = ProbabilityMarginal{marginal.terms, request.pending.size()}.value(word);
++                        sampled_mass = ProbabilityMarginal{marginal.terms, pending.size()}.value(word);
+                     } else if(hooks.branch) {
+-                        word = hooks.branch(marginal.terms, request.pending.size());
+-                        sampled_mass = ProbabilityMarginal{marginal.terms, request.pending.size()}.value(word);
+-                    } else word = sample_boundary(marginal.terms, request.pending.size(), hooks.seed(), &sampled_mass);
++                        word = hooks.branch(marginal.terms, pending.size());
++                        sampled_mass = ProbabilityMarginal{marginal.terms, pending.size()}.value(word);
++                    } else word = sample_boundary(marginal.terms, pending.size(), hooks.seed(), &sampled_mass);
+                 }
+             } else if(replayed && replayed->drawn)
+                 throw std::invalid_argument("bc replay: unexpected sampled word");
+             size_t before = known.rows.size();
+-            auto observed = known.observe(request, word);
++            std::vector<int> observed;
++            if(schedule) {  // replay of observe(): same inserts, same checks, same outputs
++                if(word.size() > pending.size())
++                    throw std::invalid_argument("sampled word outside requested labels");
++                for(size_t j = 0; j < pending.size(); j++) {
++                    int bit = word.bit(j);
++                    int value = bit;
++                    for(auto index : schedule->structure.pending_path[j]) value ^= known.basis[index].second;
++                    if(schedule->structure.pending_new[j]) {
++                        const Bits& row = schedule->structure.pending_rows[j];
++                        auto pivot = row.size() - 1;
++                        if(pivot >= known.pivots.size()) known.pivots.resize(pivot + 1, CausalKnowledge::no_pivot);
++                        known.pivots[pivot] = known.basis.size();
++                        known.basis.push_back({row, value});
++                        known.rows.push_back(pending[j]);
++                        known.values.push_back(bit);
++                    } else if(value)
++                        throw std::runtime_error("sampled parities violate an existing linear relation");
++                }
++                observed.reserve(outputs.size());
++                for(const auto& [index, bit] : outputs) observed.push_back(bit ^ (index ? word.bit(*index) : 0));
++            } else observed = known.observe(decomposed, word, populate ? &populate->structure : nullptr);
+             // observe retains a subsequence of pending (dependent observations
+             // still receive their consistency check). Keep only this draw's rows.
+             size_t next = before;
+-            for(size_t j = 0; j < request.pending.size() && next < known.rows.size(); j++)
+-                if(request.pending[j] == known.rows[next]) {
+-                    Bits physical;
+-                    if(rows.labels[j].size() <= run.history->parent->closed.size()) {
+-                        const auto& indices = engine->reference_records.at("sampling").physical;
+-                        request.pending[j].each([&](size_t bit) { physical.set(indices[bit]); });
++            size_t appended = 0;
++            const bool replay_appends = session->committed.shared() && schedule;
++            for(size_t j = 0; j < pending.size() && next < known.rows.size(); j++)
++                if(pending[j] == known.rows[next]) {
++                    if(replay_appends) {  // skeleton replay: recorded path, same value arithmetic
++                        if(appended >= schedule->appends.size() || schedule->appends[appended].pending != j)
++                            throw std::logic_error("bc C2 memo: committed append schedule diverged");
++                        session->committed.append_replay(schedule->appends[appended], rows.labels[j],
++                                known.values[next]);
++                        appended++;
++                    } else {
++                        HistoryAppendRecord record;
++                        record.pending = j;
++                        Bits physical;
++                        if(rows.labels[j].size() <= run.history->parent->closed.size()) {
++                            const auto& indices = engine->reference_records.at("sampling").physical;
++                            pending[j].each([&](size_t bit) { physical.set(indices[bit]); });
++                        }
++                        session->committed.append(rows.labels[j], known.values[next],
++                                rows.labels[j].size() <= run.history->parent->closed.size() ? &physical : nullptr,
++                                populate ? &record : nullptr);
++                        if(populate) populate->appends.push_back(std::move(record));
+                     }
+-                    session->committed.append(rows.labels[j], known.values[next],
+-                            rows.labels[j].size() <= run.history->parent->closed.size() ? &physical : nullptr);
+                     known_coordinates.labels.push_back(std::move(rows.labels[j]));
+                     next++;
+                 }
+-            if(capture) capture->rounds.push_back({round_kind, drawn, request.pending.size(), word, observed});
++            if(replay_appends && appended != schedule->appends.size())
++                throw std::logic_error("bc C2 memo: committed append schedule incomplete");
++            if(capture) capture->rounds.push_back({round_kind, drawn, pending.size(), word, observed});
++            if(schedule || populate) memo.cursor++;
+             return observed;
+         }
+         std::vector<int> invoke(const std::string& stage, size_t index, const std::vector<int>& bits, size_t count) {
+@@ -833,7 +973,7 @@
+             // only the closing exact query family is not evaluated.
+             if(!skip_evaluation)
+                 result.masses = run.evaluate(result.noise, values, recovery_values, {}, known.values, sector,
+-                        session ? &*session : nullptr, &known.rows, &known_coordinates, &protocol_assignment.frame,
++                        session, &known.rows, &known_coordinates, &protocol_assignment.frame,
+                         nullptr, run.proposal ? nullptr : &sampled_mass);
+             if(session) {
+                 run.context.support_geometry_updates += session->geometry_updates;
+@@ -855,7 +995,7 @@
+                     capture->session_quadratic_upper = session->quadratic.upper;
+                     capture->session_common = session->common.exponents;
+                     capture->session_actual_closed = session->committed.actual_closed;
+-                    capture->committed_events = session->committed.boundary.events;
++                    capture->committed_events = session->committed.events();
+                     capture->committed_outcomes = session->committed.boundary.outcomes;
+                     capture->committed_rhs = session->committed.rhs;
+                     capture->session_geometry_updates = session->geometry_updates;
+diff -ruN a/core/magna/native/runtime/noise.hpp b/core/magna/native/runtime/noise.hpp
+--- a/core/magna/native/runtime/noise.hpp	2026-10-16 01:28:09.000000000 +0800
++++ b/core/magna/native/runtime/noise.hpp	2026-11-03 06:05:18.227358700 +0800
+@@ -166,7 +166,7 @@
+         count_groups.clear();
+         count_weights.clear();
+         count_scientific.clear();
+-        using Key = std::pair<std::vector<uint32_t>, std::vector<uint32_t>>;
++        using Key = std::pair<std::vector<uint32_t, PoolAllocator<uint32_t>>, std::vector<uint32_t, PoolAllocator<uint32_t>>>;
+         std::map<Key, size_t> groups;
+         std::vector<size_t> counts;
+         for(const auto& pair : factors) {
+diff -ruN a/core/magna/native/runtime/request_memo.hpp b/core/magna/native/runtime/request_memo.hpp
+--- a/core/magna/native/runtime/request_memo.hpp	1970-01-01 08:00:00.000000000 +0800
++++ b/core/magna/native/runtime/request_memo.hpp	2026-11-03 00:11:47.063367500 +0800
+@@ -0,0 +1,75 @@
++// Plan-level memo of the causal request/observation schedule (bc C2 step 1)
++// and of the observation-boundary skeleton it feeds (step 2).
++// The expression masks of every causal round are plan constants
++// (input.records<<offset and Bits::unit(r)), and the GF(2) residual
++// decomposition in CausalKnowledge::request/observe depends only on those
++// masks, never on sampled values. The first shot records the schedule; later
++// shots replay the structure and recompute every value (known bits, observed
++// words, consistency throws) with identical formulas on identical paths.
++// The record_map row labels are a pure function of the pending masks, so they
++// memoize with the same round; the committed-boundary appends of the round
++// record their reduction paths, whose replay reuses the HistorySkeleton.
++// Any deviation (engine rebuilt, mask mismatch, basis-size drift) invalidates
++// the memo permanently for this run.
++#pragma once
++#include "../evaluate/reference_network.hpp"
++namespace magic_native {
++struct RequestMemoRound {
++    RequestRecord structure;
++    ReferenceRows labels;  // record_map(pending), a plan function of the masks
++    std::vector<HistoryAppendRecord> appends;  // committed appends, in call order
++};
++struct CausalRequestMemo {
++    std::vector<RequestMemoRound> rounds;
++    size_t cursor = 0;  // position within the current shot
++    size_t filled = 0;  // rounds proven by at least one completed shot
++    bool valid = true;  // false => permanent fallback to the uninstrumented path
++    bool populated = false;  // this shot extended the schedule (skeleton rebuild due)
++    bool skeleton_ready = false;
++    HistorySkeleton skeleton;
++    void begin_shot() {
++        cursor = 0;
++        populated = false;
++    }
++    void end_shot() {
++        if(filled < cursor) filled = cursor;
++        if(rounds.size() > filled) rounds.resize(filled);  // drop an aborted tail round
++        cursor = 0;
++    }
++    void invalidate() {  // permanent fallback: the recorded schedule no longer applies
++        rounds.clear();
++        cursor = filled = 0;
++        valid = false;
++        skeleton_ready = false;
++        skeleton = HistorySkeleton{};
++    }
++};
++// Rebuild the plan-level committed-boundary skeleton from a completed
++// population shot's append records. Event rows/slots/indices are sequential,
++// so the tables re-derive exactly what the population boundary contained.
++inline void rebuild_history_skeleton(const std::vector<RequestMemoRound>& rounds, HistorySkeleton& out) {
++    out.events.clear();
++    out.pivots.clear();
++    out.open_slots.clear();
++    out.physical_incidence.clear();
++    out.rows = 0;
++    size_t slots = 0;
++    for(const auto& round : rounds)
++        for(const auto& record : round.appends) {
++            if(record.kind == 1) {
++                auto pivot = record.row.size() - 1;
++                if(pivot >= out.pivots.size()) out.pivots.resize(pivot + 1, ReferenceHistoryBoundary::absent);
++                out.pivots[pivot] = slots;
++                out.events.push_back(record.row);
++                out.open_slots.push_back(slots);
++                slots++;
++            } else out.open_slots.push_back(ReferenceHistoryBoundary::absent);
++            if(record.direct) {
++                size_t top = record.physical.size();
++                if(out.physical_incidence.size() < top) out.physical_incidence.resize(top);
++                record.physical.each([&](size_t bit) { out.physical_incidence[bit].push_back(record.index); });
++            }
++            out.rows++;
++        }
++}
++} // namespace magic_native

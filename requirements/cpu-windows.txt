@@ -1,0 +1,25 @@
+# CPU reproduction stack — Windows x86-64, CPython 3.13.
+# Same PyPI pins as cpu.txt, plus ldpc: there is no patched Windows ldpc wheel, so install the
+# PyPI original. The PyPI MSVC build is not bitwise-identical to the Linux wheel (UCRT log,
+# MSVC qsort): the Linux-generated wheel-identity, corpus, fuzz and edge tests are marked xfail
+# on Windows; decoder_soft_output_filter/tests/platform_acceptance.py is the Windows acceptance gate. See vendor/ldpc/README.md.
+# Run Python with -X utf8 (or set PYTHONUTF8=1): some scripts print Unicode diagnostics and
+# the Windows default text encoding is not UTF-8.
+# After these, install the two vendored Windows wheels (see vendor/README.md):
+#   python -m pip install --no-deps `
+#     vendor\relay_bp_bc\wheels\relay_bp_bc-0.2.2+bc.fast1-cp313-cp313-win_amd64.whl `
+#     vendor\magna\wheels\magna_quantum-0.1.0+bc.selmany1-cp313-cp313-win_amd64.whl
+# Note: the PyPI stim Windows wheel needs the Microsoft Visual C++ 2015-2022 Redistributable (x64);
+# its licence has to be accepted during that installation.
+numpy==2.5.3
+scipy==1.18.1
+stim==1.16.0
+clifft==0.10.1
+pytest==9.2.0
+matplotlib==3.11.2
+ldpc==2.4.1
+pymatching==2.4.0
+sinter==1.16.0
+networkx==3.7
+tqdm==4.70.1
+pymupdf==2.1

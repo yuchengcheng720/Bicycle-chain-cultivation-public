@@ -1,0 +1,211 @@
+diff -ruN a/crates/relay_bp/src/bp/min_sum.rs b/crates/relay_bp/src/bp/min_sum.rs
+--- a/crates/relay_bp/src/bp/min_sum.rs
++++ b/crates/relay_bp/src/bp/min_sum.rs
+@@ -7,6 +7,10 @@
+ // Any modifications or derivative works of this code must retain this
+ // copyright notice, and modified files need to carry a notice indicating
+ // that they have been altered from the originals.
++//
++// Modified by bc_cultivation (2026-10-20): exact-output speedups (fast paths for unscaled float decoders,
++// sparse decoded-detector parity, cached f64 log prior ratios for the decoding quality) (patch 0003).
++// See code/decoder_soft_output_filter/_vendor/relay_patch/ in the bc_cultivation repository.
+ 
+ use crate::bipartite_graph::SparseBipartiteGraph;
+ use crate::decoder::{BPExtraResult, DecodeResult, Decoder, DecoderRunner};
+@@ -89,6 +93,9 @@
+     max_data_value: Option<N>,
+     data_scale_value: Option<N>,
+     pub current_iteration: usize,
++    // [bc_cultivation 0003] config.log_prior_ratios() computed once (immutable Arc config);
++    // used by get_decoding_quality instead of recomputing ln((1-p)/p) for every converged leg.
++    config_log_prior_ratios_f64: Array1<f64>,
+ }
+ 
+ impl<N> MinSumBPDecoder<N>
+@@ -161,6 +168,7 @@
+         };
+ 
+         let decoding = Array1::zeros(check_matrix.cols());
++        let config_log_prior_ratios_f64 = config.log_prior_ratios(); // [bc_cultivation 0003]
+ 
+         MinSumBPDecoder::<N> {
+             check_matrix,
+@@ -176,6 +184,7 @@
+             max_data_value,
+             data_scale_value,
+             current_iteration: 0,
++            config_log_prior_ratios_f64,
+         }
+     }
+ 
+@@ -336,6 +345,57 @@
+     ) -> &mut SparseBipartiteGraph<N> {
+         let alpha = self.alpha();
+ 
++        // [bc_cultivation 0003] Fast path (data_scale_value == None, i.e. every float decoder here):
++        // the same per-row computation as the generic loop below -- same visiting order, same
++        // `<=` comparisons, same `alpha * m` and sign flip -- on raw slices with unchecked indexing.
++        // Output is bitwise identical to the generic loop.
++        if self.data_scale_value.is_none() {
++            let indptr_base = self.variable_to_check.indptr();
++            let indptr: &[usize] = indptr_base.raw_storage();
++            let indices: &[usize] = self.variable_to_check.indices();
++            let vdata: &[N] = self.variable_to_check.data();
++            let map: &[usize] = &self.variable_to_check_nnz_map;
++            let cdata: &mut [N] = self.check_to_variable.data_mut();
++            for r in 0..indptr.len() - 1 {
++                let (start, end) = (indptr[r], indptr[r + 1]);
++                let row_sign = if detectors[r] == 1 { N::one().neg() } else { N::one() };
++                let mut accumulated_sign = row_sign.is_negative();
++                let mut min_ind: usize = 0;
++                let mut min_message = N::max_value();
++                let mut second_min_message = N::max_value();
++                for k in start..end {
++                    let v = unsafe { *vdata.get_unchecked(k) };
++                    accumulated_sign ^= v.is_negative();
++                    let abs_msg = v.abs();
++                    if abs_msg <= min_message {
++                        second_min_message = min_message;
++                        min_message = abs_msg;
++                        min_ind = unsafe { *indices.get_unchecked(k) };
++                    } else if abs_msg <= second_min_message {
++                        second_min_message = abs_msg
++                    }
++                }
++                for k in start..end {
++                    unsafe {
++                        let v = *vdata.get_unchecked(k);
++                        let col = *indices.get_unchecked(k);
++                        let check_to_variable_sign = accumulated_sign ^ v.is_negative();
++                        let check_to_variable_min = if col != min_ind {
++                            min_message
++                        } else {
++                            second_min_message
++                        };
++                        let mut check_to_variable = alpha * check_to_variable_min;
++                        if check_to_variable_sign {
++                            check_to_variable = check_to_variable.neg();
++                        }
++                        *cdata.get_unchecked_mut(*map.get_unchecked(k)) = check_to_variable;
++                    }
++                }
++            }
++            return &mut self.check_to_variable;
++        }
++
+         for (var_check_row_ind, var_check_row_vec) in
+             self.variable_to_check.outer_iterator().enumerate()
+         {
+@@ -409,6 +469,14 @@
+             if self.log_prior_ratios[variable] == N::max_value() {
+                 return self.log_prior_ratios[variable];
+             }
++            // [bc_cultivation 0003] Unscaled case: x / 1 == x exactly in IEEE arithmetic (any x,
++            // incl. +-0, inf, NaN propagation), so dropping the two divisions leaves the value unchanged.
++            if self.data_scale_value.is_none() {
++                let one = N::one();
++                let prior_component = self.log_prior_ratios[variable] * (one - self.memory_strengths[variable]);
++                let posterior_component = self.posterior_ratios[variable] * self.memory_strengths[variable];
++                return prior_component + posterior_component;
++            }
+             let scaled_one = self.data_scale_value.unwrap_or(N::one());
+             // First divide through denominator before numerator to avoid overflow
+             let prior_component = (self.log_prior_ratios[variable] / scaled_one)
+@@ -422,6 +490,46 @@
+ 
+     /// Compute bit to check message iteration
+     fn compute_variable_to_check(&mut self) -> &mut SparseBipartiteGraph<N> {
++        // [bc_cultivation 0003] Fast path (no data scaling, no magnitude bound -- bound_magnitudes
++        // is then a no-op): the same forward/backward accumulation per column as the generic loop
++        // below, in the same order, on raw slices. compute_variable_prior(j) only reads entry j of
++        // the posteriors, so evaluating all priors before the column loop reads the same
++        // (previous-iteration) values. Output is bitwise identical to the generic loop.
++        if self.data_scale_value.is_none() && self.max_data_value.is_none() {
++            let ncols = self.check_to_variable.indptr().raw_storage().len() - 1;
++            let mut priors: Vec<N> = Vec::with_capacity(ncols);
++            for j in 0..ncols {
++                priors.push(self.compute_variable_prior(j));
++            }
++            let indptr_base = self.check_to_variable.indptr();
++            let indptr: &[usize] = indptr_base.raw_storage();
++            let cdata: &[N] = self.check_to_variable.data();
++            let map: &[usize] = &self.check_to_variable_nnz_map;
++            let vdata: &mut [N] = self.variable_to_check.data_mut();
++            let post = self
++                .posterior_ratios
++                .as_slice_mut()
++                .expect("posterior_ratios is contiguous");
++            for j in 0..ncols {
++                let (start, end) = (indptr[j], indptr[j + 1]);
++                let mut check_to_var_row_sum = priors[j];
++                for k in start..end {
++                    unsafe {
++                        *vdata.get_unchecked_mut(*map.get_unchecked(k)) = check_to_var_row_sum;
++                        check_to_var_row_sum += *cdata.get_unchecked(k);
++                    }
++                }
++                post[j] = check_to_var_row_sum;
++                check_to_var_row_sum = N::zero();
++                for k in (start..end).rev() {
++                    unsafe {
++                        *vdata.get_unchecked_mut(*map.get_unchecked(k)) += check_to_var_row_sum;
++                        check_to_var_row_sum += *cdata.get_unchecked(k);
++                    }
++                }
++            }
++            return &mut self.variable_to_check;
++        }
+         for (check_var_col_ind, check_var_col_vec) in
+             self.check_to_variable.outer_iterator().enumerate()
+         {
+@@ -548,7 +656,28 @@
+     }
+ 
+     pub fn compute_decoded_detectors(&self) -> Array1<Bit> {
+-        self.get_detectors(self.decoding.view())
++        // [bc_cultivation 0003] H·decoding mod 2 by walking only the columns with decoding[j] != 0
++        // (CSC storage, which is what the Python bindings build). Upstream computes the u8 product
++        // with wrapping sums then `% 2`; the parity of a wrapping u8 sum equals the parity of the
++        // exact sum, so the result is identical. Non-CSC matrices keep the upstream path.
++        let cm = &self.check_matrix;
++        if !cm.is_csc() {
++            return self.get_detectors(self.decoding.view());
++        }
++        let mut out = Array1::<Bit>::zeros(cm.rows());
++        let indptr = cm.indptr();
++        let indptr = indptr.raw_storage();
++        let indices = cm.indices();
++        let data = cm.data();
++        for (j, &b) in self.decoding.iter().enumerate() {
++            if b != 0 {
++                for k in indptr[j]..indptr[j + 1] {
++                    out[indices[k]] = out[indices[k]].wrapping_add(data[k].wrapping_mul(b));
++                }
++            }
++        }
++        out.map_inplace(|x| *x %= 2);
++        out
+     }
+ 
+     // Check the convergence of the problem instance
+@@ -591,6 +720,20 @@
+         self.config.log_prior_ratios()
+     }
+ 
++    // [bc_cultivation 0003] Same loop as the trait default (which calls self.log_prior_ratios(),
++    // i.e. recomputes config.log_prior_ratios()), but reading the array computed once in new()
++    // from the same immutable config: identical f64 values, identical summation order.
++    fn get_decoding_quality(&mut self, errors: ArrayView1<u8>) -> f64 {
++        let log_prior_ratios = &self.config_log_prior_ratios_f64;
++        let mut decoding_quality: f64 = 0.0;
++        for i in 0..errors.len() {
++            if errors[i] == 1 && f64::is_finite(log_prior_ratios[i]) {
++                decoding_quality += log_prior_ratios[i];
++            }
++        }
++        decoding_quality
++    }
++
+     fn decode_detailed(&mut self, detectors: ArrayView1<Bit>) -> DecodeResult {
+         // Initialize probability ratios
+         self.initialize_decoder();
