@@ -1,0 +1,19 @@
+PASS  CHECK-1 row supports = shifts of {0,2,3,4}/{0,3,4,5}
+PASS  CHECK-2 product identities (rows 3-6 as sums of rows 0-2)  [L3=L0+L2: [0, 3, 5, 6]; L5=L0+L1: [0, 1, 2, 5]; L6=L1+L2: [1, 2, 3, 6]; L4=L0+L1+L2: [0, 1, 4, 6]; R3=R0+R1: [0, 1, 3, 6]; R4=R1+R2: [0, 1, 2, 4]; R5=R0+R1+R2: [1, 2, 3, 5]; R6=R0+R2: [2, 3, 4, 6]]
+PASS  CHECK-3a X0*X1*X3 = X^(L6|0)  [left=[1, 2, 3, 6] right=[]]
+PASS  CHECK-3b X0*X1*X5 = X^(0|R2)  [left=[] right=[0, 2, 5, 6]]
+PASS  CHECK-4a shift r->r+1 maps check rows to check rows
+PASS  CHECK-4b shifts of L6 cover all half-0 words
+PASS  CHECK-4c shifts of R2 cover all half-1 words
+PASS  CHECK-5 half 0: 3 independent generators, 8 words
+PASS  CHECK-5 half 0: all words weight 4, pairwise overlap 2  [weights=[0, 4] overlaps=[2]]
+PASS  CHECK-5 half 0: defines [[7,1,3]] (k=1, d=3)  [k=1 d=3]
+PASS  CHECK-5 half 1: 3 independent generators, 8 words
+PASS  CHECK-5 half 1: all words weight 4, pairwise overlap 2  [weights=[0, 4] overlaps=[2]]
+PASS  CHECK-5 half 1: defines [[7,1,3]] (k=1, d=3)  [k=1 d=3]
+PASS  CHECK-6a row span = W0 (+) W1 (64 words each)
+PASS  CHECK-6b rank H = 6 (k = 14-6-6 = 2)  [rank=6]
+PASS  CHECK-6c d(BC(1,7)) = 3 by enumeration  [d=3]
+PASS  CHECK-8 row spaces of the two matrices are equal (canonical RREF)  [rank=6]
+
+ALL CHECKS PASS

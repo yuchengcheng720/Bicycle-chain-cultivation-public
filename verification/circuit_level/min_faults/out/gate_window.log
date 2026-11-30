@@ -1,0 +1,4 @@
+route1 l=3 full-window DEM identical: True | empty-window num_errors: 0
+route2 catm3z stim_ref r2 full-window DEM identical: True | empty-window num_errors: 0
+GATE PASS
+peak 61396 KB 0.46 s

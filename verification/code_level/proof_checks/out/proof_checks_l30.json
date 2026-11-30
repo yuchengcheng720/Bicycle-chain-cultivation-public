@@ -1,0 +1,203 @@
+{
+ "args": {
+  "lmax": 30,
+  "lmax_rank": 12,
+  "trials": 300,
+  "seed": 20261123,
+  "out": "out/proof_checks_l30.json"
+ },
+ "elapsed_s": 0.9834556579589844,
+ "failed": [],
+ "results": {
+  "A1": [
+   {
+    "ok": true,
+    "msg": "Lemma 3 m=3: rank H = l(m-1) and N = span{x^r Sigma} for l=1..12"
+   },
+   {
+    "ok": true,
+    "msg": "Lemma 3 m=7: rank H = l(m-1) and N = span{x^r Sigma} for l=1..12"
+   },
+   {
+    "ok": true,
+    "msg": "Lemma 3 m=9: rank H = l(m-1) and N = span{x^r Sigma} for l=1..12"
+   },
+   {
+    "ok": true,
+    "msg": "Lemma 3 m=11: rank H = l(m-1) and N = span{x^r Sigma} for l=1..12"
+   },
+   {
+    "ok": true,
+    "msg": "Lemma 3 m=13: rank H = l(m-1) and N = span{x^r Sigma} for l=1..12"
+   },
+   {
+    "ok": true,
+    "msg": "Lemma 3 m=17: rank H = l(m-1) and N = span{x^r Sigma} for l=1..12"
+   },
+   {
+    "ok": true,
+    "msg": "Lemma 3 m=19: rank H = l(m-1) and N = span{x^r Sigma} for l=1..12"
+   },
+   {
+    "ok": true,
+    "msg": "Lemma 3 m=21: rank H = l(m-1) and N = span{x^r Sigma} for l=1..12"
+   },
+   {
+    "ok": true,
+    "msg": "Lemma 3 m=23: rank H = l(m-1) and N = span{x^r Sigma} for l=1..12"
+   }
+  ],
+  "A1_info_5divm_dimN": {
+   "5": [
+    1,
+    2,
+    3,
+    4,
+    9,
+    6
+   ],
+   "15": [
+    1,
+    2,
+    3,
+    4,
+    9,
+    6
+   ],
+   "25": [
+    1,
+    2,
+    3,
+    4,
+    9,
+    6
+   ]
+  },
+  "A2": [
+   {
+    "ok": true,
+    "msg": "Eq. (A1) m=3: a0a0*+a1a1* = y^3+y^-3+y^2+y^-2 = y^-3(1+y)(1+y^5), x-term 0"
+   },
+   {
+    "ok": true,
+    "msg": "Eq. (A1) m=7: a0a0*+a1a1* = y^3+y^-3+y^2+y^-2 = y^-3(1+y)(1+y^5), x-term 0"
+   },
+   {
+    "ok": true,
+    "msg": "Eq. (A1) m=9: a0a0*+a1a1* = y^3+y^-3+y^2+y^-2 = y^-3(1+y)(1+y^5), x-term 0"
+   },
+   {
+    "ok": true,
+    "msg": "Eq. (A1) m=11: a0a0*+a1a1* = y^3+y^-3+y^2+y^-2 = y^-3(1+y)(1+y^5), x-term 0"
+   },
+   {
+    "ok": true,
+    "msg": "Eq. (A1) m=13: a0a0*+a1a1* = y^3+y^-3+y^2+y^-2 = y^-3(1+y)(1+y^5), x-term 0"
+   },
+   {
+    "ok": true,
+    "msg": "Eq. (A1) m=17: a0a0*+a1a1* = y^3+y^-3+y^2+y^-2 = y^-3(1+y)(1+y^5), x-term 0"
+   },
+   {
+    "ok": true,
+    "msg": "Eq. (A1) m=19: a0a0*+a1a1* = y^3+y^-3+y^2+y^-2 = y^-3(1+y)(1+y^5), x-term 0"
+   },
+   {
+    "ok": true,
+    "msg": "Eq. (A1) m=21: a0a0*+a1a1* = y^3+y^-3+y^2+y^-2 = y^-3(1+y)(1+y^5), x-term 0"
+   },
+   {
+    "ok": true,
+    "msg": "Eq. (A1) m=23: a0a0*+a1a1* = y^3+y^-3+y^2+y^-2 = y^-3(1+y)(1+y^5), x-term 0"
+   },
+   {
+    "ok": true,
+    "msg": "Eq. (A1) m=5: a0a0*+a1a1* = y^3+y^-3+y^2+y^-2 = y^-3(1+y)(1+y^5), x-term 0"
+   },
+   {
+    "ok": true,
+    "msg": "Eq. (A1) m=15: a0a0*+a1a1* = y^3+y^-3+y^2+y^-2 = y^-3(1+y)(1+y^5), x-term 0"
+   }
+  ],
+  "A3": [
+   {
+    "ok": true,
+    "msg": "Lemma 4: all rows, m=5..26, l=2..8; reduced columns m=7,13"
+   }
+  ],
+  "A4": [
+   {
+    "ok": true,
+    "msg": "Cor. 1: even ring parity (m=5..26, l=1..8); odd m: ring-op products independent of stabilizers; 5!|m: k = 2l so the 2l ring pairs are a basis"
+   }
+  ],
+  "B1": [
+   {
+    "ok": true,
+    "msg": "Lemma 5 (i)-(iii) on 300 random CSS groups with even weight per ring (odd m in 3..9, Lam in 1..4; (iii) exercised on 141 groups encoding Lam qubits)"
+   }
+  ],
+  "B1_iii_cases": 141,
+  "B2": [
+   {
+    "ok": true,
+    "msg": "aa* + bb* = 0 in R for l=1..8, m=3..15"
+   }
+  ],
+  "C1": [
+   {
+    "ok": true,
+    "msg": "Lemma 8: v_k(r) in I1, basis, dim I1 = 3l for l=1..30; explicit footprints for l=2..30"
+   }
+  ],
+  "C2": [
+   {
+    "ok": true,
+    "msg": "Lemma 10: footprints, old-position decomposition, Bell remainder, V in I2, dim V = 3l, nonzero V elements hit fresh positions, l=1..30"
+   },
+   {
+    "ok": true,
+    "msg": "matrix M at fresh positions 7,9,10 read from footprints = paper M; det M = x^2 (got M=[[1, 2, 1], [2, 3, 1], [3, 0, 1]], det=0b100)"
+   }
+  ],
+  "C3": [
+   {
+    "ok": true,
+    "msg": "Lemma 12: dim I2 = 3l + 4[5|l] for l=1..30; psi table checks for 5|l"
+   }
+  ],
+  "dim_I2": {
+   "1": 3,
+   "2": 6,
+   "3": 9,
+   "4": 12,
+   "5": 19,
+   "6": 18,
+   "7": 21,
+   "8": 24,
+   "9": 27,
+   "10": 34,
+   "11": 33,
+   "12": 36,
+   "13": 39,
+   "14": 42,
+   "15": 49,
+   "16": 48,
+   "17": 51,
+   "18": 54,
+   "19": 57,
+   "20": 64,
+   "21": 63,
+   "22": 66,
+   "23": 69,
+   "24": 72,
+   "25": 79,
+   "26": 78,
+   "27": 81,
+   "28": 84,
+   "29": 87,
+   "30": 94
+  }
+ },
+ "script": "proof_checks.py"
+}

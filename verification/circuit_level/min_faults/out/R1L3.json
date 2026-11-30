@@ -1,0 +1,39 @@
+{
+ "case": "R1L3",
+ "p": 0.001,
+ "p_init": 0.0,
+ "script": "cl_enum.py",
+ "route": 1,
+ "l": 3,
+ "rounds": 3,
+ "builder": "switching.routes.route1.build_route1(p=1e-3, p_init=0, l, rounds=3, version='stim')",
+ "window": "all faults",
+ "layers": [
+  1,
+  2,
+  3,
+  4
+ ],
+ "num_detectors": 150,
+ "num_observables": 12,
+ "dem_errors": 7476,
+ "circuit_sha256": "f03f3d43ff8f29b0f68a84e0fcb10f785177736947441ac737534e15d6d03d5e",
+ "n_sig": 7476,
+ "wt1": 0,
+ "wt2": 0,
+ "n3_dict": 189,
+ "P3_dict": 2.0561242124901952e-08,
+ "t_dict_s": 1.4,
+ "plog": {
+  "P1": 0.0,
+  "n_sig": 7476,
+  "n3": 189,
+  "P3": 2.0561242124901952e-08,
+  "n4": 5312.999999999836,
+  "P4": 1.8799560505980147e-10,
+  "t_s": 4.6
+ },
+ "n3_agree": true,
+ "min_faults": 3,
+ "peak_rss_MB": 226.2
+}

@@ -1,0 +1,6 @@
+l=3: tested 233 errors x 2 bases = 466 sims; failures = 0
+peak_RSS_MB 31.71875
+wall 7.38 s, maxRSS 32640 KB
+l=5: tested 275 errors x 2 bases = 550 sims; failures = 0
+peak_RSS_MB 31.84765625
+wall 29.91 s, maxRSS 32612 KB

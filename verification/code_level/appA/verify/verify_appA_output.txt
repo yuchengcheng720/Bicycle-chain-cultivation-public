@@ -1,0 +1,38 @@
+PASS  Lemma 3   a = mu + nu x, xb = nu* + mu* x  (l<=15, m<=21)
+PASS  Lemma 3   mu* a + nu xb = mu mu* + nu nu* = y^3+y^-3+y^2+y^-2 = y^-3 (1+y)(1+y^5) = y^-3 (1+y)^2 q  (l<=15, m<=21)
+PASS  remark    nu* a + mu xb = D x  (l<=15, m<=21)
+PASS  Lemma 3   a(x,1) = b(x,1) = 0  (l<=15, m<=21)
+PASS  Lemma 3   gcd(q, y^m-1) = 1  iff  5 !| m  (m<=200)
+PASS  Lemma 3   roots of q: q | y^5-1, q irreducible over F2 (all roots order 5)
+PASS  Lemma 3   gcd(1+y, 1+...+y^{m-1}) = 1 for odd m  (m<=199)
+PASS  Lemma 3   N = span{x^r sigma(y)}, dim l  (odd m in {1..21}\5Z, l<=20 / 8)
+PASS  Lemma 3   rank H = l(m-1)
+PASS  Lemma 3   CRT: sigma = 0 in every factor K_t with zeta != 1, sigma(1) = 1  (odd m <= 15)
+PASS  remark    a(x,x) = 1 + x^5, (xb)(x,x) = x^-4 (1 + x^5)
+PASS  remark    mu + nu y = 1 + y^5 = 0 mod q;  nu(zeta) != 0 (nu = y^2 (1+y)^2)
+PASS  remark    k = 2l + 8[5 | gcd(l,m)] for odd m<=25, l<=20 (m<=15) / 10  bad=[]
+PASS  remark    q irreducible of degree 4 (K = F_16, one Galois orbit of 4 roots)
+PASS  Lemma 4   rule (general m) and, for l>=2, m>=5: four distinct rings, two qubits each (m=5..15, l<=8)
+PASS  Lemma 4   m=7 column: {j,j-3}={j,j+4}, {j-2,j-4}={j+3,j+5}
+PASS  Lemma 4   pair offsets 3, 2 are nonzero mod m exactly for m >= 4
+PASS  Cor. 1    Eq. (A2) on every check row (hence the rowspace), all m<=15 and 21,25, l<=12
+PASS  Cor. 1    ring operators independent modulo stabilizers: rank[H; 2l rings] = rank H + 2l (odd m in 3..13, l<=8)
+PASS  bc17  y^7-1 = (1+y) h1 h2, h1,h2 irreducible
+PASS  bc17  g = (1+y) h1,  g* = y^3 (1+y) h2 (mod y^7-1)
+PASS  bc17  g* = g(y^-1)
+PASS  bc17  h1 g* = 0,  y^5 h2 g = 0
+PASS  bc17  h1 g = y^6 g = U_6 = {1,2,3,6};  y^5 h2 g* = y^2 g* = V_2 = {0,2,5,6}
+PASS  bc17  supp h1 = {0,1,3}, supp y^5 h2 = {0,1,5}
+PASS  bc17  dim (g) = dim (g*) = 3, dim (h1) = 4
+PASS  bc17  (g) nonzero words = the 7 distinct shifts of g, weight 4; same for g*
+PASS  bc17  U_0,U_1,U_2 and V_0,V_1,V_2 independent (span (g), (g*))
+PASS  bc17  (g)^perp = (h1)  [inner product = const. term of u v*; h1 g* = 0, dims 4 = 7-3]
+PASS  bc17  (g) self-orthogonal; every word of (g) has even weight; (g) subset (h1)
+PASS  bc17  min weight of (h1) is 3, attained by h1 (odd weight, not in (g))
+PASS  bc17  CSS((g),(g)) d = min wt (h1) \ (g) = 3
+PASS  bc17  (g*)^perp = (h2), min wt 3; y -> y^-1 maps (g) to (g*)
+PASS  bc17  rowspace H_X = {(cg|cg*)} = (g) (+) (g*)
+PASS  bc17  rank H_X = rank H_S = rank[H_X;H_S] = 6
+PASS  bc17  BC(1,7) = [[14,2,3]]
+
+ALL PASS

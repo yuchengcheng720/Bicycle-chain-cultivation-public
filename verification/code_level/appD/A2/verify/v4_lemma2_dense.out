@@ -1,0 +1,7 @@
+PASS A K=1: 4 logical Paulis; (i) |R|<=1: 4/4 never keep a wrong state; (ii) |R|>=2: 0 keep a wrong state w.p.>0, 0 all-Z odd rejected surely (of 0); closed forms and repeat-measurement +1 hold; failures 0
+PASS A K=2: 16 logical Paulis; (i) |R|<=1: 7/7 never keep a wrong state; (ii) |R|>=2: 9 keep a wrong state w.p.>0, 0 all-Z odd rejected surely (of 9); closed forms and repeat-measurement +1 hold; failures 0
+PASS A K=3: 64 logical Paulis; (i) |R|<=1: 10/10 never keep a wrong state; (ii) |R|>=2: 53 keep a wrong state w.p.>0, 1 all-Z odd rejected surely (of 54); closed forms and repeat-measurement +1 hold; failures 0
+PASS A K=4: 256 logical Paulis; (i) |R|<=1: 13/13 never keep a wrong state; (ii) |R|>=2: 239 keep a wrong state w.p.>0, 4 all-Z odd rejected surely (of 243); closed forms and repeat-measurement +1 hold; failures 0
+PASS B BC(1,7): physical H_{X,-Y}^14 |T>|T> = +|T>|T>
+PASS B BC(1,7): 200 random physical normalizer Paulis give the same (p_acc, F) as the logical model
+V4 ALL PASS

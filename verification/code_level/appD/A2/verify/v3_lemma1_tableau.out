@@ -1,0 +1,37 @@
+PASS l=1 m= 7 S    : stabilizer group preserved with signs = True; ring ops: Xbar -> -Ybar, Zbar -> +Zbar on all 2 rings = True
+PASS l=1 m= 7 HXmY : stabilizer group preserved with signs = True; ring ops: Xbar -> +Ybar, Zbar -> -Zbar on all 2 rings = True
+PASS l=1 m= 7 HXpY : stabilizer group preserved with signs = True; ring ops: Xbar -> -Ybar, Zbar -> -Zbar on all 2 rings = True
+PASS l=2 m= 7 S    : stabilizer group preserved with signs = True; ring ops: Xbar -> -Ybar, Zbar -> +Zbar on all 4 rings = True
+PASS l=2 m= 7 HXmY : stabilizer group preserved with signs = True; ring ops: Xbar -> +Ybar, Zbar -> -Zbar on all 4 rings = True
+PASS l=2 m= 7 HXpY : stabilizer group preserved with signs = True; ring ops: Xbar -> -Ybar, Zbar -> -Zbar on all 4 rings = True
+PASS l=3 m= 7 S    : stabilizer group preserved with signs = True; ring ops: Xbar -> -Ybar, Zbar -> +Zbar on all 6 rings = True
+PASS l=3 m= 7 HXmY : stabilizer group preserved with signs = True; ring ops: Xbar -> +Ybar, Zbar -> -Zbar on all 6 rings = True
+PASS l=3 m= 7 HXpY : stabilizer group preserved with signs = True; ring ops: Xbar -> -Ybar, Zbar -> -Zbar on all 6 rings = True
+PASS l=4 m= 7 S    : stabilizer group preserved with signs = True; ring ops: Xbar -> -Ybar, Zbar -> +Zbar on all 8 rings = True
+PASS l=4 m= 7 HXmY : stabilizer group preserved with signs = True; ring ops: Xbar -> +Ybar, Zbar -> -Zbar on all 8 rings = True
+PASS l=4 m= 7 HXpY : stabilizer group preserved with signs = True; ring ops: Xbar -> -Ybar, Zbar -> -Zbar on all 8 rings = True
+PASS l=5 m= 7 S    : stabilizer group preserved with signs = True; ring ops: Xbar -> -Ybar, Zbar -> +Zbar on all 10 rings = True
+PASS l=5 m= 7 HXmY : stabilizer group preserved with signs = True; ring ops: Xbar -> +Ybar, Zbar -> -Zbar on all 10 rings = True
+PASS l=5 m= 7 HXpY : stabilizer group preserved with signs = True; ring ops: Xbar -> -Ybar, Zbar -> -Zbar on all 10 rings = True
+PASS l=6 m= 7 S    : stabilizer group preserved with signs = True; ring ops: Xbar -> -Ybar, Zbar -> +Zbar on all 12 rings = True
+PASS l=6 m= 7 HXmY : stabilizer group preserved with signs = True; ring ops: Xbar -> +Ybar, Zbar -> -Zbar on all 12 rings = True
+PASS l=6 m= 7 HXpY : stabilizer group preserved with signs = True; ring ops: Xbar -> -Ybar, Zbar -> -Zbar on all 12 rings = True
+PASS l=1 m=13 S    : stabilizer group preserved with signs = True; ring ops: Xbar -> +Ybar, Zbar -> +Zbar on all 2 rings = True
+PASS l=1 m=13 HXmY : stabilizer group preserved with signs = True; ring ops: Xbar -> -Ybar, Zbar -> -Zbar on all 2 rings = True
+PASS l=1 m=13 HXpY : stabilizer group preserved with signs = True; ring ops: Xbar -> +Ybar, Zbar -> -Zbar on all 2 rings = True
+PASS l=2 m=13 S    : stabilizer group preserved with signs = True; ring ops: Xbar -> +Ybar, Zbar -> +Zbar on all 4 rings = True
+PASS l=2 m=13 HXmY : stabilizer group preserved with signs = True; ring ops: Xbar -> -Ybar, Zbar -> -Zbar on all 4 rings = True
+PASS l=2 m=13 HXpY : stabilizer group preserved with signs = True; ring ops: Xbar -> +Ybar, Zbar -> -Zbar on all 4 rings = True
+PASS l=3 m=13 S    : stabilizer group preserved with signs = True; ring ops: Xbar -> +Ybar, Zbar -> +Zbar on all 6 rings = True
+PASS l=3 m=13 HXmY : stabilizer group preserved with signs = True; ring ops: Xbar -> -Ybar, Zbar -> -Zbar on all 6 rings = True
+PASS l=3 m=13 HXpY : stabilizer group preserved with signs = True; ring ops: Xbar -> +Ybar, Zbar -> -Zbar on all 6 rings = True
+PASS l=4 m=13 S    : stabilizer group preserved with signs = True; ring ops: Xbar -> +Ybar, Zbar -> +Zbar on all 8 rings = True
+PASS l=4 m=13 HXmY : stabilizer group preserved with signs = True; ring ops: Xbar -> -Ybar, Zbar -> -Zbar on all 8 rings = True
+PASS l=4 m=13 HXpY : stabilizer group preserved with signs = True; ring ops: Xbar -> +Ybar, Zbar -> -Zbar on all 8 rings = True
+PASS l=5 m=13 S    : stabilizer group preserved with signs = True; ring ops: Xbar -> +Ybar, Zbar -> +Zbar on all 10 rings = True
+PASS l=5 m=13 HXmY : stabilizer group preserved with signs = True; ring ops: Xbar -> -Ybar, Zbar -> -Zbar on all 10 rings = True
+PASS l=5 m=13 HXpY : stabilizer group preserved with signs = True; ring ops: Xbar -> +Ybar, Zbar -> -Zbar on all 10 rings = True
+PASS l=6 m=13 S    : stabilizer group preserved with signs = True; ring ops: Xbar -> +Ybar, Zbar -> +Zbar on all 12 rings = True
+PASS l=6 m=13 HXmY : stabilizer group preserved with signs = True; ring ops: Xbar -> -Ybar, Zbar -> -Zbar on all 12 rings = True
+PASS l=6 m=13 HXpY : stabilizer group preserved with signs = True; ring ops: Xbar -> +Ybar, Zbar -> -Zbar on all 12 rings = True
+V3 ALL PASS

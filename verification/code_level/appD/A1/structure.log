@@ -1,0 +1,10 @@
+2 {"dimI1": 6, "d_switch": 2, "min_pure_kw_weight": 2, "n_min_supports": 7, "family_size": 14, "family_subset": false, "extra_supports": [[[1, 0, 0], [1, 1, 0]], [[1, 0, 1], [1, 1, 1]], [[1, 0, 2], [1, 1, 2]], [[1, 0, 3], [1, 1, 3]], [[1, 0, 4], [1, 1, 4]], [[1, 0, 5], [1, 1, 5]], [[1, 0, 6], [1, 1, 6]]]}
+3 {"dimI1": 9, "d_switch": 3, "min_pure_kw_weight": 3, "n_min_supports": 7, "family_size": 21, "family_subset": false, "extra_supports": [[[1, 0, 0], [1, 1, 0], [1, 2, 0]], [[1, 0, 1], [1, 1, 1], [1, 2, 1]], [[1, 0, 2], [1, 1, 2], [1, 2, 2]], [[1, 0, 3], [1, 1, 3], [1, 2, 3]], [[1, 0, 4], [1, 1, 4], [1, 2, 4]], [[1, 0, 5], [1, 1, 5], [1, 2, 5]], [[1, 0, 6], [1, 1, 6], [1, 2, 6]]]}
+4 {"dimI1": 12, "d_switch": 3, "min_pure_kw_weight": 4, "n_min_supports": 35, "family_size": 28, "family_subset": true, "extra_supports": [[[1, 0, 0], [1, 1, 0], [1, 2, 0], [1, 3, 0]], [[1, 0, 1], [1, 1, 1], [1, 2, 1], [1, 3, 1]], [[1, 0, 2], [1, 1, 2], [1, 2, 2], [1, 3, 2]], [[1, 0, 3], [1, 1, 3], [1, 2, 3], [1, 3, 3]], [[1, 0, 4], [1, 1, 4], [1, 2, 4], [1, 3, 4]], [[1, 0, 5], [1, 1, 5], [1, 2, 5], [1, 3, 5]], [[1, 0, 6], [1, 1, 6], [1, 2, 6], [1, 3, 6]]]}
+5 {"dimI1": 15, "d_switch": 3, "min_pure_kw_weight": 4, "n_min_supports": 35, "family_size": 35, "family_subset": true, "extra_supports": []}
+6 {"dimI1": 18, "d_switch": 3, "min_pure_kw_weight": 4, "n_min_supports": 42, "family_size": 42, "family_subset": true, "extra_supports": []}
+7 {"dimI1": 21, "d_switch": 3, "min_pure_kw_weight": 4, "n_min_supports": 49, "family_size": 49, "family_subset": true, "extra_supports": []}
+8 {"dimI1": 24, "d_switch": 3, "min_pure_kw_weight": 4, "n_min_supports": 56, "family_size": 56, "family_subset": true, "extra_supports": []}
+l=1 same dimI1 3 d_switch 1 min pure kept-wrong weight 4 n 49 example (0, 1, 3, 7)
+l=1 mirror dimI1 6 d_switch 3 min pure kept-wrong weight 6 n 49 example (0, 1, 3, 7, 8, 12)
+wall 2.88 s, maxRSS 61396 KB

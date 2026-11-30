@@ -1,0 +1,8 @@
+== window 1 (BC(l,7)): expect dC = 7 = m (bare ring operators) ==
+[W1] l=3 dimI=9 Wperp==I+P:True dC=7 (expect 7) wt<=2 undet+harmful: None -> OK
+[W1] l=4 dimI=12 Wperp==I+P:True dC=7 (expect 7) wt<=2 undet+harmful: None -> OK
+[W1] l=5 dimI=15 Wperp==I+P:True dC=7 (expect 7) wt<=2 undet+harmful: None -> OK
+== window 2 (BC(l,13)): expect dC = 10 (l=3,4) ==
+[W2] l=3 dimI=9 Wperp==I+P:True dC=10 (expect 10) wt<=2 undet+harmful: None -> OK
+[W2] l=4 dimI=12 Wperp==I+P:True dC=10 (expect 10) wt<=2 undet+harmful: None -> OK
+ALL CHECKS PASS

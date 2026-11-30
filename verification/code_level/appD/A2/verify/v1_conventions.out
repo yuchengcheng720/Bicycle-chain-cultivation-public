@@ -1,0 +1,22 @@
+PASS C1a H_{X,-Y} = e^{-i pi/4} X S
+PASS C1b H_{X,-Y} = e^{+i pi/4} S^dag X
+PASS C1c H_{X,-Y} = T^dag X T
+PASS C1d H_{X,-Y} != c X S^dag for any c (|tr((XS^dag)^dag H)|<2)
+PASS C2a H_{X,+Y} = e^{+i pi/4} X S^dag
+PASS C2b H_{X,+Y} = T X T^dag
+PASS C3a S X S^dag = Y
+PASS C3b S^dag X S = -Y
+PASS C3c conj by H_{X,-Y}: X->-Y, Y->-X, Z->-Z
+PASS C3c conj by H_{X,+Y}: X->+Y, Y->+X, Z->-Z
+PASS C4a H_{X,+Y} T|+> = +T|+>
+PASS C4b <T|H_{X,-Y}|T> = 0
+PASS C4c H_{X,-Y} T^dag|+> = +T^dag|+>
+PASS C5 m= 1 (m mod 8=1): ring image of H_{X,-Y}^m = +H_{X,-Y}; of H_{X,+Y}^m = +H_{X,+Y}; formula U(-m pi/4) ok
+PASS C5 m= 3 (m mod 8=3): ring image of H_{X,-Y}^m = -H_{X,+Y}; of H_{X,+Y}^m = -H_{X,-Y}; formula U(-m pi/4) ok
+PASS C5 m= 5 (m mod 8=5): ring image of H_{X,-Y}^m = -H_{X,-Y}; of H_{X,+Y}^m = -H_{X,+Y}; formula U(-m pi/4) ok
+PASS C5 m= 7 (m mod 8=7): ring image of H_{X,-Y}^m = +H_{X,+Y}; of H_{X,+Y}^m = +H_{X,-Y}; formula U(-m pi/4) ok
+PASS C5 m= 9 (m mod 8=1): ring image of H_{X,-Y}^m = +H_{X,-Y}; of H_{X,+Y}^m = +H_{X,+Y}; formula U(-m pi/4) ok
+PASS C5 m=11 (m mod 8=3): ring image of H_{X,-Y}^m = -H_{X,+Y}; of H_{X,+Y}^m = -H_{X,-Y}; formula U(-m pi/4) ok
+PASS C5 m=13 (m mod 8=5): ring image of H_{X,-Y}^m = -H_{X,-Y}; of H_{X,+Y}^m = -H_{X,+Y}; formula U(-m pi/4) ok
+PASS C5 m=15 (m mod 8=7): ring image of H_{X,-Y}^m = +H_{X,+Y}; of H_{X,+Y}^m = +H_{X,-Y}; formula U(-m pi/4) ok
+V1 ALL PASS

@@ -1,0 +1,61 @@
+verify_window_center_reading.py -- machine checks for App. C.1: Lemma 6 (window center) instantiated on both switching windows + the single-error-type reduction of the self-duality passage
+pairing <f,h> = [f_0 h_0*]_0 + [f_1 h_1*]_0 = GF(2) dot product of the support vectors (overlap parity); rowspace/orthogonal-complement arithmetic on python-int rows via verify_bb_codes.gf2_rref
+windows: first switch l=3,4 (G1 = Steane translates of {0,2,3,4} per ring, H7 = build_HX(l,7)); second switch l=3,4 (G2 = 7l embedded + 6l Bell rows, H13 = build_HX(l,13)); d_switch = 3 at every size run
+
+PASS  switch1 L1(a) even-per-ring: all 42 G rows and 21 H rows meet each of the 6 rings evenly
+PASS  switch1 L1(b) self-orthogonality: all pairs within G and within H pair to zero
+PASS  switch1 L1(c) dimension: n - rank G - rank H = 42 - 18 - 18 = 6 = 2l = 6
+PASS  switch1 W and I: dim W = 27 = rank G + rank H - dim I; dim I = 9 = 3l = 9 (the common stabilizer)
+PASS  switch1 L2(a) W^perp = I (+) P: I and the 2l ring-parity rows P lie in W^perp, I cap P = 0, and dim W^perp = 15 = dim I + 2l = 15
+PASS  switch1 L2(b) W cap W^perp = I: the intersection's rref basis equals the common-stabilizer basis (9 = dim I = 9)
+PASS  switch1 L3 bare logicals: each of the 6 single-ring all-one supports of weight m = 7 lies in W^perp but not in W (odd weight on its own ring vs even-per-ring gauge rows) -- the centralizer splits as stabilizers (+) bare logicals
+PASS  switch1 R1 window group: the X- and Z-type copies of the 126 window generators span a 54-dimensional pair space = 2 dim W, equal to W x W (dim 54) -- G = W_x (+) W_z with W_x = W_z = W
+PASS  switch1 L3 composite center: dim(center of G cap G) = 18 = 2 dim I = 18, and it contains I_x (+) I_z -- hence equals it
+PASS  switch1 R4 pure: min weight over pure undetectable-and-harmful errors = 3 (= d_switch = 3); 49 such errors of weight <= 3
+PASS  switch1 R3 reduction: every one of the 98 composite undetectable-and-harmful errors of weight <= 3 yields a pure undetectable-and-harmful error of no larger weight
+PASS  switch1 R4 composite: min weight over composite undetectable-and-harmful errors = 3 = the pure minimum 3 -- d_switch is achieved by a pure error
+switch1|l=3|m=7|n=42|rankG=18|rankH=18|dimW=27|dimI=9|dimWperp=15|pure_min=3|pure_ct=49|comp_min=3|comp_ct=98|reduction_ok=True
+
+PASS  switch1 L1(a) even-per-ring: all 56 G rows and 28 H rows meet each of the 8 rings evenly
+PASS  switch1 L1(b) self-orthogonality: all pairs within G and within H pair to zero
+PASS  switch1 L1(c) dimension: n - rank G - rank H = 56 - 24 - 24 = 8 = 2l = 8
+PASS  switch1 W and I: dim W = 36 = rank G + rank H - dim I; dim I = 12 = 3l = 12 (the common stabilizer)
+PASS  switch1 L2(a) W^perp = I (+) P: I and the 2l ring-parity rows P lie in W^perp, I cap P = 0, and dim W^perp = 20 = dim I + 2l = 20
+PASS  switch1 L2(b) W cap W^perp = I: the intersection's rref basis equals the common-stabilizer basis (12 = dim I = 12)
+PASS  switch1 L3 bare logicals: each of the 8 single-ring all-one supports of weight m = 7 lies in W^perp but not in W (odd weight on its own ring vs even-per-ring gauge rows) -- the centralizer splits as stabilizers (+) bare logicals
+PASS  switch1 R1 window group: the X- and Z-type copies of the 168 window generators span a 72-dimensional pair space = 2 dim W, equal to W x W (dim 72) -- G = W_x (+) W_z with W_x = W_z = W
+PASS  switch1 L3 composite center: dim(center of G cap G) = 24 = 2 dim I = 24, and it contains I_x (+) I_z -- hence equals it
+PASS  switch1 R4 pure: min weight over pure undetectable-and-harmful errors = 3 (= d_switch = 3); 56 such errors of weight <= 3
+PASS  switch1 R3 reduction: every one of the 112 composite undetectable-and-harmful errors of weight <= 3 yields a pure undetectable-and-harmful error of no larger weight
+PASS  switch1 R4 composite: min weight over composite undetectable-and-harmful errors = 3 = the pure minimum 3 -- d_switch is achieved by a pure error
+switch1|l=4|m=7|n=56|rankG=24|rankH=24|dimW=36|dimI=12|dimWperp=20|pure_min=3|pure_ct=56|comp_min=3|comp_ct=112|reduction_ok=True
+
+PASS  switch2 L1(a) even-per-ring: all 39 G rows and 39 H rows meet each of the 6 rings evenly
+PASS  switch2 L1(b) self-orthogonality: all pairs within G and within H pair to zero
+PASS  switch2 L1(c) dimension: n - rank G - rank H = 78 - 36 - 36 = 6 = 2l = 6
+PASS  switch2 W and I: dim W = 63 = rank G + rank H - dim I; dim I = 9 = 3l = 9 (the common stabilizer)
+PASS  switch2 L2(a) W^perp = I (+) P: I and the 2l ring-parity rows P lie in W^perp, I cap P = 0, and dim W^perp = 15 = dim I + 2l = 15
+PASS  switch2 L2(b) W cap W^perp = I: the intersection's rref basis equals the common-stabilizer basis (9 = dim I = 9)
+PASS  switch2 L3 bare logicals: each of the 6 single-ring all-one supports of weight m = 13 lies in W^perp but not in W (odd weight on its own ring vs even-per-ring gauge rows) -- the centralizer splits as stabilizers (+) bare logicals
+PASS  switch2 R1 window group: the X- and Z-type copies of the 156 window generators span a 126-dimensional pair space = 2 dim W, equal to W x W (dim 126) -- G = W_x (+) W_z with W_x = W_z = W
+PASS  switch2 L3 composite center: dim(center of G cap G) = 18 = 2 dim I = 18, and it contains I_x (+) I_z -- hence equals it
+PASS  switch2 R4 pure: min weight over pure undetectable-and-harmful errors = 3 (= d_switch = 3); 224 such errors of weight <= 3
+PASS  switch2 R3 reduction: every one of the 448 composite undetectable-and-harmful errors of weight <= 3 yields a pure undetectable-and-harmful error of no larger weight
+PASS  switch2 R4 composite: min weight over composite undetectable-and-harmful errors = 3 = the pure minimum 3 -- d_switch is achieved by a pure error
+switch2|l=3|m=13|n=78|rankG=36|rankH=36|dimW=63|dimI=9|dimWperp=15|pure_min=3|pure_ct=224|comp_min=3|comp_ct=448|reduction_ok=True
+
+PASS  switch2 L1(a) even-per-ring: all 52 G rows and 52 H rows meet each of the 8 rings evenly
+PASS  switch2 L1(b) self-orthogonality: all pairs within G and within H pair to zero
+PASS  switch2 L1(c) dimension: n - rank G - rank H = 104 - 48 - 48 = 8 = 2l = 8
+PASS  switch2 W and I: dim W = 84 = rank G + rank H - dim I; dim I = 12 = 3l = 12 (the common stabilizer)
+PASS  switch2 L2(a) W^perp = I (+) P: I and the 2l ring-parity rows P lie in W^perp, I cap P = 0, and dim W^perp = 20 = dim I + 2l = 20
+PASS  switch2 L2(b) W cap W^perp = I: the intersection's rref basis equals the common-stabilizer basis (12 = dim I = 12)
+PASS  switch2 L3 bare logicals: each of the 8 single-ring all-one supports of weight m = 13 lies in W^perp but not in W (odd weight on its own ring vs even-per-ring gauge rows) -- the centralizer splits as stabilizers (+) bare logicals
+PASS  switch2 R1 window group: the X- and Z-type copies of the 208 window generators span a 168-dimensional pair space = 2 dim W, equal to W x W (dim 168) -- G = W_x (+) W_z with W_x = W_z = W
+PASS  switch2 L3 composite center: dim(center of G cap G) = 24 = 2 dim I = 24, and it contains I_x (+) I_z -- hence equals it
+PASS  switch2 R4 pure: min weight over pure undetectable-and-harmful errors = 3 (= d_switch = 3); 232 such errors of weight <= 3
+PASS  switch2 R3 reduction: every one of the 464 composite undetectable-and-harmful errors of weight <= 3 yields a pure undetectable-and-harmful error of no larger weight
+PASS  switch2 R4 composite: min weight over composite undetectable-and-harmful errors = 3 = the pure minimum 3 -- d_switch is achieved by a pure error
+switch2|l=4|m=13|n=104|rankG=48|rankH=48|dimW=84|dimI=12|dimWperp=20|pure_min=3|pure_ct=232|comp_min=3|comp_ct=464|reduction_ok=True
+
+ALL CHECKS PASS

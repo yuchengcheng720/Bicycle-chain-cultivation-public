@@ -1,0 +1,88 @@
+{
+ "script": "cert/ff_inputs.py",
+ "ord_2_mod_13": 12,
+ "mu_size": 13,
+ "g0_support_rings": {
+  "a0": [
+   0,
+   3
+  ],
+  "a1": [
+   2,
+   4
+  ],
+  "b0": [
+   0,
+   10
+  ],
+  "b4": [
+   9,
+   11
+  ]
+ },
+ "alpha_is_1+y3": true,
+ "beta_is_y2+y4": true,
+ "alphab_is_conj": true,
+ "betab_is_conj": true,
+ "all_nonzero": true,
+ "alpha*alphab != beta*betab": true,
+ "alpha/alphab in mu": true,
+ "beta/betab in mu": true,
+ "alpha/beta in mu": false,
+ "order_of_[alpha/beta]_in_K*/mu": 9,
+ "wrap4_products_equal_1": [
+  false,
+  false,
+  false,
+  false,
+  false
+ ],
+ "wrap4_any_t": false,
+ "class_eq_solutions_by_t": {
+  "0": [
+   "P=Qa,T=σQb",
+   "P=Qb,T=σQa"
+  ],
+  "1": [],
+  "2": [],
+  "3": [
+   "P=Qa,T=σQa",
+   "P=Qb,T=σQb"
+  ],
+  "4": [],
+  "5": [],
+  "6": [
+   "P=Qa,T=σQb",
+   "P=Qb,T=σQa"
+  ],
+  "7": [],
+  "8": [],
+  "9": [
+   "P=Qa,T=σQa",
+   "P=Qb,T=σQb"
+  ],
+  "10": [],
+  "11": []
+ },
+ "t_with_solution": [
+  0,
+  3,
+  6,
+  9
+ ],
+ "flat_u_Hu=0": true,
+ "flat_u_ring_parities": [
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1
+ ],
+ "rank_H(5,13)": 60,
+ "expected_l(m-1)": 60
+}

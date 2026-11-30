@@ -1,0 +1,329 @@
+{
+ "note": "values are the raw values from each recorded file; ratio = column / reference; exact_same_as_ref = bitwise float equality; the variant columns were computed on a Windows x86-64 machine (the ref column re-records the reference budget of this repository)",
+ "columns": {
+  "ref": {
+   "label": "reference (current tree)",
+   "verify_file": "summary.json",
+   "dir": "reference_summary"
+  },
+  "G1": {
+   "label": "G1 `comb:col:2:3`",
+   "verify_file": "summary.json",
+   "dir": "comb_col_2_3"
+  },
+  "G2": {
+   "label": "G2 `comb:col:0:3:king`",
+   "verify_file": "summary.json",
+   "dir": "comb_col_0_3_king"
+  }
+ },
+ "rows": [
+  {
+   "name": "le3 acceptance (rounds13=7, 1e6 shots, seed 11)",
+   "field": "acceptance of the le3 record (ref: stages.acc_r7.le3; variant columns: stages.le3)",
+   "values": {
+    "ref": 0.0554385,
+    "G1": 0.043832499999998754,
+    "G2": 0.04841725000000045
+   },
+   "ratio": {
+    "G1": 0.7906509014493313,
+    "G2": 0.8733506498191771
+   },
+   "exact_same_as_ref": {
+    "G1": false,
+    "G2": false
+   }
+  },
+  {
+   "name": "full-circuit weight-1 malignant count",
+   "field": "verification summary stages.w2_full.w1_malignant",
+   "values": {
+    "ref": 0,
+    "G1": 0,
+    "G2": 0
+   }
+  },
+  {
+   "name": "full-circuit weight-2 malignant count",
+   "field": "verification summary stages.w2_full.w2_malignant",
+   "values": {
+    "ref": 0,
+    "G1": 0,
+    "G2": 0
+   }
+  },
+  {
+   "name": "full-circuit weight-3 malignant count",
+   "field": "verification summary stages.w3_full.w3_malignant",
+   "values": {
+    "ref": 70,
+    "G1": 70,
+    "G2": 70
+   },
+   "ratio": {
+    "G1": 1.0,
+    "G2": 1.0
+   },
+   "exact_same_as_ref": {
+    "G1": true,
+    "G2": true
+   }
+  },
+  {
+   "name": "full-circuit weight-3 malignant steps",
+   "field": "verification summary stages.w3_full.hit_steps",
+   "values": {
+    "ref": {
+     "bc7:cx2": 70
+    },
+    "G1": {
+     "bc7:cx2": 70
+    },
+    "G2": {
+     "bc7:cx2": 70
+    }
+   }
+  },
+  {
+   "name": "full-circuit delta3",
+   "field": "verification summary stages.w3_full.delta3_1mF",
+   "values": {
+    "ref": 9.771621463001327e-12,
+    "G1": 9.771621463001327e-12,
+    "G2": 9.771621463001326e-12
+   },
+   "ratio": {
+    "G1": 1.0,
+    "G2": 0.9999999999999999
+   },
+   "exact_same_as_ref": {
+    "G1": true,
+    "G2": false
+   }
+  },
+  {
+   "name": "check-segment delta4",
+   "field": "w4_chk.json delta4",
+   "values": {
+    "ref": 2.881113850855671e-12,
+    "G1": 2.881113850855671e-12,
+    "G2": 2.8811138508556713e-12
+   },
+   "ratio": {
+    "G1": 1.0,
+    "G2": 1.0000000000000002
+   },
+   "exact_same_as_ref": {
+    "G1": true,
+    "G2": false
+   }
+  },
+  {
+   "name": "full-circuit delta4",
+   "field": "w4_full.json delta4",
+   "values": {
+    "ref": 1.698336345183908e-10,
+    "G1": 1.6983363451839074e-10,
+    "G2": 1.6983363451839077e-10
+   },
+   "ratio": {
+    "G1": 0.9999999999999997,
+    "G2": 0.9999999999999999
+   },
+   "exact_same_as_ref": {
+    "G1": false,
+    "G2": false
+   }
+  },
+  {
+   "name": "full-circuit weight-4 malignant count",
+   "field": "w4_full.json w4_n_malignant",
+   "values": {
+    "ref": 3509317,
+    "G1": 3509317,
+    "G2": 3509317
+   },
+   "ratio": {
+    "G1": 1.0,
+    "G2": 1.0
+   },
+   "exact_same_as_ref": {
+    "G1": true,
+    "G2": true
+   }
+  },
+  {
+   "name": "full-circuit E4",
+   "field": "w4_full.json E4",
+   "values": {
+    "ref": 1.635482864940844e-12,
+    "G1": 1.2928130622716206e-12,
+    "G2": 1.4259946144271645e-12
+   },
+   "ratio": {
+    "G1": 0.7904779010438499,
+    "G2": 0.871910458370191
+   },
+   "exact_same_as_ref": {
+    "G1": false,
+    "G2": false
+   }
+  },
+  {
+   "name": "check-segment Zbar weights 1-3 (ring 0 only; total.delta already extrapolated x10)",
+   "field": "zbar123b_chk_r0.json total.delta",
+   "values": {
+    "ref": 7.251340846736156e-11,
+    "G1": 3.4213324554136057e-10,
+    "G2": 1.769430743069939e-10
+   },
+   "ratio": {
+    "G1": 4.718206643056304,
+    "G2": 2.440142837674447
+   },
+   "exact_same_as_ref": {
+    "G1": false,
+    "G2": false
+   }
+  },
+  {
+   "name": "full-circuit Zbar weights 1-3 (10 rings)",
+   "field": "zbar123b_full.json total.delta",
+   "values": {
+    "ref": 5.293919387460425e-10,
+    "G1": 7.908251209792984e-10,
+    "G2": 6.315358723048469e-10
+   },
+   "ratio": {
+    "G1": 1.493836726816253,
+    "G2": 1.1929457667994534
+   },
+   "exact_same_as_ref": {
+    "G1": false,
+    "G2": false
+   }
+  },
+  {
+   "name": "  of which weight 1",
+   "field": "zbar123b_full.json total.delta_by_weight.w1",
+   "values": {
+    "ref": 0.0,
+    "G1": 0.0,
+    "G2": 0.0
+   }
+  },
+  {
+   "name": "  of which weight 2",
+   "field": "zbar123b_full.json total.delta_by_weight.w2",
+   "values": {
+    "ref": 4.728784452138908e-10,
+    "G1": 4.728784452138908e-10,
+    "G2": 4.728784452138891e-10
+   },
+   "ratio": {
+    "G1": 1.0,
+    "G2": 0.9999999999999963
+   },
+   "exact_same_as_ref": {
+    "G1": true,
+    "G2": false
+   }
+  },
+  {
+   "name": "  of which weight 3",
+   "field": "zbar123b_full.json total.delta_by_weight.w3",
+   "values": {
+    "ref": 5.6513493532151726e-11,
+    "G1": 3.1794667576540754e-10,
+    "G2": 1.5865742709095796e-10
+   },
+   "ratio": {
+    "G1": 5.626031163416236,
+    "G2": 2.807425575286624
+   },
+   "exact_same_as_ref": {
+    "G1": false,
+    "G2": false
+   }
+  },
+  {
+   "name": "full-circuit Zbar weight 4: ring-0 M4_cond (not extrapolated)",
+   "field": "zbar4_full_parts/ring0.json M4_cond",
+   "values": {
+    "ref": 1.0938277338915456e-08,
+    "G1": 5.292025815504401e-08,
+    "G2": 2.900118945371888e-08
+   },
+   "ratio": {
+    "G1": 4.8380797556456105,
+    "G2": 2.6513488875017304
+   },
+   "exact_same_as_ref": {
+    "G1": false,
+    "G2": false
+   }
+  },
+  {
+   "name": "  same, contrib (M4_cond x w_z, not extrapolated)",
+   "field": "zbar4_full_parts/ring0.json contrib",
+   "values": {
+    "ref": 3.6708871068897405e-15,
+    "G1": 1.7760044597103738e-14,
+    "G2": 9.732802446996558e-15
+   },
+   "ratio": {
+    "G1": 4.8380797556456105,
+    "G2": 2.65134888750173
+   },
+   "exact_same_as_ref": {
+    "G1": false,
+    "G2": false
+   }
+  },
+  {
+   "name": "  M4_cond x10 (extrapolated to 10 rings by ring symmetry)",
+   "field": "derived: ring0.json M4_cond times 10; not present in the file",
+   "values": {
+    "ref": 1.0938277338915456e-07,
+    "G1": 5.292025815504401e-07,
+    "G2": 2.900118945371888e-07
+   },
+   "ratio": {
+    "G1": 4.8380797556456105,
+    "G2": 2.6513488875017304
+   },
+   "exact_same_as_ref": {
+    "G1": false,
+    "G2": false
+   }
+  },
+  {
+   "name": "zbar4 gate: coarse-vs-exhaustive mismatch count (must be 0)",
+   "field": "zbar4_full_parts/ring0.json gate.n_mismatch",
+   "values": {
+    "ref": 0,
+    "G1": 0,
+    "G2": 0
+   }
+  },
+  {
+   "name": "zbar123b full-circuit gate 2/3 mismatch counts (all must be 0)",
+   "field": "zbar123b_full.json gate2.* / gate3.* fields with mismatch in the name",
+   "values": {
+    "ref": {
+     "gate2.0.n_err_mismatch": 0,
+     "gate3.0.n_err_mismatch": 0
+    },
+    "G1": {
+     "gate2.0.n_err_mismatch": 0,
+     "gate3.0.n_err_mismatch": 0
+    },
+    "G2": {
+     "gate2.0.n_err_mismatch": 0,
+     "gate3.0.n_err_mismatch": 0
+    }
+   }
+  }
+ ]
+}

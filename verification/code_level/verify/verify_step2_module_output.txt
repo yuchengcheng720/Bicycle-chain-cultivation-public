@@ -1,0 +1,8 @@
+(1) Smith invariant factors (nonzero): ['1', '1', '1', '1', '1', '1', '1', '1', '1', '1', '1', '1', '1', 'x^2', 'x^6+x^5+x^4+x^3+x^2'] rank 15 of 20
+(1') U*M*V == D True ; D diagonal True ; U*Uinv == I True ; V*Vinv == I True ; diag(D) = ['1', '1', '1', '1', '1', '1', '1', '1', '1', '1', '1', '1', '1', 'x^2', 'x^6+x^5+x^4+x^3+x^2', '0', '0', '0', '0', '0']
+(1'') Table III zero-sum triples: 58 ; class triples 8 ; equal to R1..R8 True
+(2) dim I_2 = 3l + 4[5|l] for l = 1..30: True
+(3) l=5: psi in I_2 True; undetected triples 0; witness commutes with I_2 True
+(3) l=10: psi in I_2 True; undetected triples 0; witness commutes with I_2 True
+(3) l=15: psi in I_2 True; undetected triples 0; witness commutes with I_2 True
+(3) l=20: psi in I_2 True; undetected triples 0; witness commutes with I_2 True

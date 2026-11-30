@@ -1,0 +1,446 @@
+{
+ "script": "layout.py",
+ "by_shift": [
+  {
+   "shiftR": 0,
+   "fg_L1": {
+    "1.0": 14,
+    "6.0": 21
+   },
+   "distinct_sites": 34,
+   "site_graph_L1<=1.0": {
+    "connected": false,
+    "max_deg": 4,
+    "radius": null
+   },
+   "site_graph_L1<=1.5": {
+    "connected": true,
+    "max_deg": 5,
+    "radius": 6
+   },
+   "site_graph_L1<=2.0": {
+    "connected": true,
+    "max_deg": 10,
+    "radius": 3
+   }
+  },
+  {
+   "shiftR": 1,
+   "fg_L1": {
+    "1.0": 14,
+    "6.0": 21
+   },
+   "distinct_sites": 34,
+   "site_graph_L1<=1.0": {
+    "connected": false,
+    "max_deg": 4,
+    "radius": null
+   },
+   "site_graph_L1<=1.5": {
+    "connected": true,
+    "max_deg": 5,
+    "radius": 6
+   },
+   "site_graph_L1<=2.0": {
+    "connected": true,
+    "max_deg": 10,
+    "radius": 3
+   }
+  },
+  {
+   "shiftR": 2,
+   "fg_L1": {
+    "1.0": 14,
+    "5.0": 21
+   },
+   "distinct_sites": 33,
+   "site_graph_L1<=1.0": {
+    "connected": false,
+    "max_deg": 4,
+    "radius": null
+   },
+   "site_graph_L1<=1.5": {
+    "connected": false,
+    "max_deg": 4,
+    "radius": null
+   },
+   "site_graph_L1<=2.0": {
+    "connected": true,
+    "max_deg": 12,
+    "radius": 3
+   }
+  },
+  {
+   "shiftR": 3,
+   "fg_L1": {
+    "1.0": 14,
+    "4.0": 21
+   },
+   "distinct_sites": 32,
+   "site_graph_L1<=1.0": {
+    "connected": false,
+    "max_deg": 5,
+    "radius": null
+   },
+   "site_graph_L1<=1.5": {
+    "connected": true,
+    "max_deg": 7,
+    "radius": 5
+   },
+   "site_graph_L1<=2.0": {
+    "connected": true,
+    "max_deg": 10,
+    "radius": 3
+   }
+  },
+  {
+   "shiftR": 4,
+   "fg_L1": {
+    "1.0": 14,
+    "3.0": 21
+   },
+   "distinct_sites": 31,
+   "site_graph_L1<=1.0": {
+    "connected": false,
+    "max_deg": 5,
+    "radius": null
+   },
+   "site_graph_L1<=1.5": {
+    "connected": false,
+    "max_deg": 5,
+    "radius": null
+   },
+   "site_graph_L1<=2.0": {
+    "connected": true,
+    "max_deg": 12,
+    "radius": 3
+   }
+  },
+  {
+   "shiftR": 5,
+   "fg_L1": {
+    "1.0": 14,
+    "2.0": 21
+   },
+   "distinct_sites": 30,
+   "site_graph_L1<=1.0": {
+    "connected": false,
+    "max_deg": 5,
+    "radius": null
+   },
+   "site_graph_L1<=1.5": {
+    "connected": true,
+    "max_deg": 7,
+    "radius": 5
+   },
+   "site_graph_L1<=2.0": {
+    "connected": true,
+    "max_deg": 11,
+    "radius": 3
+   }
+  },
+  {
+   "shiftR": 6,
+   "fg_L1": {
+    "1.0": 35
+   },
+   "distinct_sites": 29,
+   "site_graph_L1<=1.0": {
+    "connected": false,
+    "max_deg": 5,
+    "radius": null
+   },
+   "site_graph_L1<=1.5": {
+    "connected": false,
+    "max_deg": 5,
+    "radius": null
+   },
+   "site_graph_L1<=2.0": {
+    "connected": true,
+    "max_deg": 13,
+    "radius": 3
+   }
+  },
+  {
+   "shiftR": 7,
+   "fg_L1": {
+    "0.0": 21,
+    "1.0": 14
+   },
+   "distinct_sites": 28,
+   "site_graph_L1<=1.0": {
+    "connected": false,
+    "max_deg": 5,
+    "radius": null
+   },
+   "site_graph_L1<=1.5": {
+    "connected": true,
+    "max_deg": 7,
+    "radius": 5
+   },
+   "site_graph_L1<=2.0": {
+    "connected": true,
+    "max_deg": 11,
+    "radius": 3
+   }
+  },
+  {
+   "shiftR": 8,
+   "fg_L1": {
+    "1.0": 35
+   },
+   "distinct_sites": 29,
+   "site_graph_L1<=1.0": {
+    "connected": false,
+    "max_deg": 5,
+    "radius": null
+   },
+   "site_graph_L1<=1.5": {
+    "connected": false,
+    "max_deg": 5,
+    "radius": null
+   },
+   "site_graph_L1<=2.0": {
+    "connected": true,
+    "max_deg": 13,
+    "radius": 3
+   }
+  },
+  {
+   "shiftR": 9,
+   "fg_L1": {
+    "1.0": 14,
+    "2.0": 21
+   },
+   "distinct_sites": 30,
+   "site_graph_L1<=1.0": {
+    "connected": false,
+    "max_deg": 5,
+    "radius": null
+   },
+   "site_graph_L1<=1.5": {
+    "connected": true,
+    "max_deg": 7,
+    "radius": 5
+   },
+   "site_graph_L1<=2.0": {
+    "connected": true,
+    "max_deg": 11,
+    "radius": 3
+   }
+  },
+  {
+   "shiftR": 10,
+   "fg_L1": {
+    "1.0": 14,
+    "3.0": 21
+   },
+   "distinct_sites": 31,
+   "site_graph_L1<=1.0": {
+    "connected": false,
+    "max_deg": 5,
+    "radius": null
+   },
+   "site_graph_L1<=1.5": {
+    "connected": false,
+    "max_deg": 5,
+    "radius": null
+   },
+   "site_graph_L1<=2.0": {
+    "connected": true,
+    "max_deg": 12,
+    "radius": 3
+   }
+  },
+  {
+   "shiftR": 11,
+   "fg_L1": {
+    "1.0": 14,
+    "4.0": 21
+   },
+   "distinct_sites": 32,
+   "site_graph_L1<=1.0": {
+    "connected": false,
+    "max_deg": 5,
+    "radius": null
+   },
+   "site_graph_L1<=1.5": {
+    "connected": true,
+    "max_deg": 7,
+    "radius": 5
+   },
+   "site_graph_L1<=2.0": {
+    "connected": true,
+    "max_deg": 10,
+    "radius": 3
+   }
+  },
+  {
+   "shiftR": 12,
+   "fg_L1": {
+    "1.0": 14,
+    "5.0": 21
+   },
+   "distinct_sites": 33,
+   "site_graph_L1<=1.0": {
+    "connected": false,
+    "max_deg": 4,
+    "radius": null
+   },
+   "site_graph_L1<=1.5": {
+    "connected": false,
+    "max_deg": 4,
+    "radius": null
+   },
+   "site_graph_L1<=2.0": {
+    "connected": true,
+    "max_deg": 12,
+    "radius": 3
+   }
+  }
+ ],
+ "chosen_shiftR": 6,
+ "chosen_sites": [
+  [
+   1.0,
+   0.5
+  ],
+  [
+   1.0,
+   1.5
+  ],
+  [
+   1.0,
+   2.5
+  ],
+  [
+   1.0,
+   3.5
+  ],
+  [
+   1.0,
+   4.5
+  ],
+  [
+   1.0,
+   5.5
+  ],
+  [
+   1.0,
+   12.5
+  ],
+  [
+   2.0,
+   0.5
+  ],
+  [
+   2.0,
+   1.5
+  ],
+  [
+   2.0,
+   2.5
+  ],
+  [
+   2.0,
+   3.5
+  ],
+  [
+   2.0,
+   4.5
+  ],
+  [
+   2.0,
+   5.5
+  ],
+  [
+   2.0,
+   12.5
+  ],
+  [
+   3.0,
+   0.5
+  ],
+  [
+   3.0,
+   1.5
+  ],
+  [
+   3.0,
+   2.5
+  ],
+  [
+   3.0,
+   3.5
+  ],
+  [
+   3.0,
+   4.5
+  ],
+  [
+   3.0,
+   5.5
+  ],
+  [
+   3.0,
+   12.5
+  ],
+  [
+   4.5,
+   0.0
+  ],
+  [
+   4.5,
+   1.0
+  ],
+  [
+   4.5,
+   2.0
+  ],
+  [
+   4.5,
+   3.0
+  ],
+  [
+   4.5,
+   4.0
+  ],
+  [
+   4.5,
+   5.0
+  ],
+  [
+   4.5,
+   6.0
+  ],
+  [
+   4.5,
+   12.0
+  ]
+ ],
+ "current_tree_edge_L1_at_chosen": {
+  "split": {
+   "2.0": 7,
+   "3.0": 24,
+   "4.0": 22,
+   "5.0": 21,
+   "6.0": 18,
+   "7.0": 6,
+   "8.0": 4
+  },
+  "merge": {
+   "0.0": 1,
+   "1.0": 15,
+   "2.0": 17,
+   "3.0": 27,
+   "4.0": 9,
+   "5.0": 15,
+   "6.0": 11,
+   "7.0": 4,
+   "8.0": 3
+  }
+ },
+ "data_per_cell": {
+  "2": 65
+ }
+}

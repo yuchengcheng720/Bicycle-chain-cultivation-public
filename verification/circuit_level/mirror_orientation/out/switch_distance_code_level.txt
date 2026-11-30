@@ -1,0 +1,22 @@
+same   l= 1 dimI= 3 counts {1: 7} example {1: (7,)}
+same   l= 2 dimI= 6 counts {1: 0, 2: 7} example {2: (14, 21)}
+same   l= 3 dimI= 9 counts {1: 0, 2: 0, 3: 49} example {3: (0, 1, 3)}
+same   l= 4 dimI= 12 counts {1: 0, 2: 0, 3: 56} example {3: (0, 1, 3)}
+same   l= 5 dimI= 15 counts {1: 0, 2: 0, 3: 70} example {3: (0, 1, 3)}
+same   l= 6 dimI= 18 counts {1: 0, 2: 0, 3: 84} example {3: (0, 1, 3)}
+mirror l= 1 dimI= 6 counts {1: 0, 2: 0, 3: 14} example {3: (0, 1, 3)}
+mirror l= 2 dimI= 6 counts {1: 0, 2: 14} example {2: (0, 7)}
+mirror l= 3 dimI= 6 counts {1: 0, 2: 42} example {2: (0, 7)}
+mirror l= 4 dimI= 6 counts {1: 0, 2: 84} example {2: (0, 7)}
+mirror l= 5 dimI= 6 counts {1: 0, 2: 140} example {2: (0, 7)}
+mirror l= 6 dimI= 6 counts {1: 0, 2: 210} example {2: (0, 7)}
+l 2 x-string beta 0 undetected False harmful True
+l 2 x-string beta 1 undetected True harmful True
+l 3 x-string beta 0 undetected False harmful True
+l 3 x-string beta 1 undetected True harmful True
+l 4 x-string beta 0 undetected False harmful True
+l 4 x-string beta 1 undetected True harmful True
+l 5 x-string beta 0 undetected False harmful True
+l 5 x-string beta 1 undetected True harmful True
+l 6 x-string beta 0 undetected False harmful True
+l 6 x-string beta 1 undetected True harmful True

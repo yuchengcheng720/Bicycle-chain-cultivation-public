@@ -1,0 +1,66 @@
+verify_step2_cancellation.py — cancellation residuals + 20 class-pair decompositions for the same-class pairs of Lemma 11 (iii) (Appendix C.3)
+conventions: bit (beta,i,j) <-> beta*13l+13i+j; row13: {j,j+3}@(0,x), {j+2,j+4}@(0,x+1), {j,j-3}@(1,x), {j-2,j-4}@(1,x-1); row7: same pattern, positions mod 7 then +C_beta, C=(0,6); Bell u: beta0 {7,8},{9,12},{10,11}, beta1 {0,3},{1,2},{4,5}; l = [3, 4, 5, 6, 7, 8]
+indices: all 0-based paper-faithful; generator k in C3 is 0-based (script S_0,S_1,S_2 = the paper's Omega_0,Omega_1,Omega_2)
+
+PASS  C0  slice relations + row7 periodicity, l=3  [XOR_j row13(x,j) = 0 per slice: True; row7(x, j+7) = row7(x, j): True]
+PASS  C0  slice relations + row7 periodicity, l=4  [XOR_j row13(x,j) = 0 per slice: True; row7(x, j+7) = row7(x, j): True]
+PASS  C0  slice relations + row7 periodicity, l=5  [XOR_j row13(x,j) = 0 per slice: True; row7(x, j+7) = row7(x, j): True]
+PASS  C0  slice relations + row7 periodicity, l=6  [XOR_j row13(x,j) = 0 per slice: True; row7(x, j+7) = row7(x, j): True]
+PASS  C0  slice relations + row7 periodicity, l=7  [XOR_j row13(x,j) = 0 per slice: True; row7(x, j+7) = row7(x, j): True]
+PASS  C0  slice relations + row7 periodicity, l=8  [XOR_j row13(x,j) = 0 per slice: True; row7(x, j+7) = row7(x, j): True]
+PASS  C1  anchors: j=0 -> {0,6}@(1,r) with (1,r-1) empty; j=2 -> {2,8}@(1,r) + {0,6}@(1,r-1); row13(r,11)^row7(r,5) = {5,11}@(0,r) (l=3..8, all r)  [l=3: j=0 -> {0,6}@(1,r), (1,r-1) empty; j=2 -> {2,8}@(1,r) + {0,6}@(1,r-1); row13(r,11)^row7(r,5) = {5,11}@(0,r) only | l=4: j=0 -> {0,6}@(1,r), (1,r-1) empty; j=2 -> {2,8}@(1,r) + {0,6}@(1,r-1); row13(r,11)^row7(r,5) = {5,11}@(0,r) only | l=5: j=0 -> {0,6}@(1,r), (1,r-1) empty; j=2 -> {2,8}@(1,r) + {0,6}@(1,r-1); row13(r,11)^row7(r,5) = {5,11}@(0,r) only | l=6: j=0 -> {0,6}@(1,r), (1,r-1) empty; j=2 -> {2,8}@(1,r) + {0,6}@(1,r-1); row13(r,11)^row7(r,5) = {5,11}@(0,r) only | l=7: j=0 -> {0,6}@(1,r), (1,r-1) empty; j=2 -> {2,8}@(1,r) + {0,6}@(1,r-1); row13(r,11)^row7(r,5) = {5,11}@(0,r) only | l=8: j=0 -> {0,6}@(1,r), (1,r-1) empty; j=2 -> {2,8}@(1,r) + {0,6}@(1,r-1); row13(r,11)^row7(r,5) = {5,11}@(0,r) only]
+PASS  C2  per-j residue table over ALL j in Z_13 equals the frozen table R (rings (0,r),(0,r+1),(1,r),(1,r-1)); clean only for j in {0,1,2}  [l=3: 13-row table (rings (0,r),(0,r+1),(1,r),(1,r-1)) matches, l- and r-independent | l=4: 13-row table (rings (0,r),(0,r+1),(1,r),(1,r-1)) matches, l- and r-independent | l=5: 13-row table (rings (0,r),(0,r+1),(1,r),(1,r-1)) matches, l- and r-independent | l=6: 13-row table (rings (0,r),(0,r+1),(1,r),(1,r-1)) matches, l- and r-independent | l=7: 13-row table (rings (0,r),(0,r+1),(1,r),(1,r-1)) matches, l- and r-independent | l=8: 13-row table (rings (0,r),(0,r+1),(1,r),(1,r-1)) matches, l- and r-independent]
+PASS  C3  26 basic syndromes: class partition = Table III, translation covariance, all nonzero (l=3..8)  [l=3: class partition = Table III: True; translation covariance: True; all 26 nonzero: True | l=4: class partition = Table III: True; translation covariance: True; all 26 nonzero: True | l=5: class partition = Table III: True; translation covariance: True; all 26 nonzero: True | l=6: class partition = Table III: True; translation covariance: True; all 26 nonzero: True | l=7: class partition = Table III: True; translation covariance: True; all 26 nonzero: True | l=8: class partition = Table III: True; translation covariance: True; all 26 nonzero: True]
+PASS  C4  all 20 class-pair decompositions (table D) hold as full-vector identities and cover exactly the 20 within-class pairs (l=3..8, all r)  [l=3: 20/20 identities hold; decomposed pairs == within-class pairs: True | l=4: 20/20 identities hold; decomposed pairs == within-class pairs: True | l=5: 20/20 identities hold; decomposed pairs == within-class pairs: True | l=6: 20/20 identities hold; decomposed pairs == within-class pairs: True | l=7: 20/20 identities hold; decomposed pairs == within-class pairs: True | l=8: 20/20 identities hold; decomposed pairs == within-class pairs: True]
+PASS  C5  rowspace membership: rank G2 = 12l, rank H13 = 12l, dim W2 = 21l (-4 at l=5); every pair vector in rowspace(G2)+rowspace(H13)  [l=3: rank G2 = 36 (12l), rank H13 = 36 (12l), dim W2 = 63 (21l, -4 at 5|l: expected 63); all 20l pair vectors in rowspace(G2)+rowspace(H13): True | l=4: rank G2 = 48 (12l), rank H13 = 48 (12l), dim W2 = 84 (21l, -4 at 5|l: expected 84); all 20l pair vectors in rowspace(G2)+rowspace(H13): True | l=5: rank G2 = 60 (12l), rank H13 = 60 (12l), dim W2 = 101 (21l, -4 at 5|l: expected 101); all 20l pair vectors in rowspace(G2)+rowspace(H13): True | l=6: rank G2 = 72 (12l), rank H13 = 72 (12l), dim W2 = 126 (21l, -4 at 5|l: expected 126); all 20l pair vectors in rowspace(G2)+rowspace(H13): True | l=7: rank G2 = 84 (12l), rank H13 = 84 (12l), dim W2 = 147 (21l, -4 at 5|l: expected 147); all 20l pair vectors in rowspace(G2)+rowspace(H13): True | l=8: rank G2 = 96 (12l), rank H13 = 96 (12l), dim W2 = 168 (21l, -4 at 5|l: expected 168); all 20l pair vectors in rowspace(G2)+rowspace(H13): True]
+PASS  C6  atomic-rule exhaustiveness over all (j13, j7) in Z_13 x Z_7: exactly the six difference-6 atoms (j,j) j in {0,1,2} and (c+6,c) c in {4,5,6} are clean; spills = neighbor-slice atoms  [l=3: clean singles (j13,j7) = [(0, 0), (1, 1), (11, 5), (12, 6)] with pairs {j,j+6} resp {c,c+6}: True; clean doubles = [(2, 2), (10, 4)]: True; messy = 85 per slice: True; spills are the neighbor-slice atoms: True; messy combos total 255 = 85 x l | l=4: clean singles (j13,j7) = [(0, 0), (1, 1), (11, 5), (12, 6)] with pairs {j,j+6} resp {c,c+6}: True; clean doubles = [(2, 2), (10, 4)]: True; messy = 85 per slice: True; spills are the neighbor-slice atoms: True; messy combos total 340 = 85 x l | l=5: clean singles (j13,j7) = [(0, 0), (1, 1), (11, 5), (12, 6)] with pairs {j,j+6} resp {c,c+6}: True; clean doubles = [(2, 2), (10, 4)]: True; messy = 85 per slice: True; spills are the neighbor-slice atoms: True; messy combos total 425 = 85 x l | l=6: clean singles (j13,j7) = [(0, 0), (1, 1), (11, 5), (12, 6)] with pairs {j,j+6} resp {c,c+6}: True; clean doubles = [(2, 2), (10, 4)]: True; messy = 85 per slice: True; spills are the neighbor-slice atoms: True; messy combos total 510 = 85 x l | l=7: clean singles (j13,j7) = [(0, 0), (1, 1), (11, 5), (12, 6)] with pairs {j,j+6} resp {c,c+6}: True; clean doubles = [(2, 2), (10, 4)]: True; messy = 85 per slice: True; spills are the neighbor-slice atoms: True; messy combos total 595 = 85 x l | l=8: clean singles (j13,j7) = [(0, 0), (1, 1), (11, 5), (12, 6)] with pairs {j,j+6} resp {c,c+6}: True; clean doubles = [(2, 2), (10, 4)]: True; messy = 85 per slice: True; spills are the neighbor-slice atoms: True; messy combos total 680 = 85 x l]
+
+=== R: per-j residue table of row13(r,j) ^ row7(r,j); ring-relative positions; rings in order (0,r), (0,r+1), (1,r), (1,r-1) ===
+=== verified identical for l = 3..8 and every slice r (probe C2) ===
+R|j=0|{}|{}|{0,6}|{}
+R|j=1|{}|{}|{1,7}|{}
+R|j=2|{}|{}|{2,8}|{0,6}
+R|j=3|{}|{0,7}|{0,3,6,9}|{1,7}
+R|j=4|{0,7}|{1,8}|{1,4,7,10}|{0,2,6,8}
+R|j=5|{1,8}|{0,2,7,9}|{2,5,8,11}|{1,3,7,9}
+R|j=6|{2,9}|{1,3,8,10}|{3,6,9,12}|{2,4,8,10}
+R|j=7|{0,3,7,10}|{2,4,9,11}|{4,6,7,10}|{3,5,9,11}
+R|j=8|{1,4,8,11}|{3,5,10,12}|{5,7,8,11}|{4,6,10,12}
+R|j=9|{2,5,9,12}|{0,4,6,11}|{6,8,9,12}|{5,6,7,11}
+R|j=10|{0,3,6,10}|{0,1,5,12}|{6,7,9,10}|{6,7,8,12}
+R|j=11|{0,1,4,11}|{0,1,2,6}|{7,8,10,11}|{6,7,8,9}
+R|j=12|{1,2,5,12}|{0,1,2,3}|{8,9,11,12}|{7,8,9,10}
+R|summary|clean only for j in {0,1,2}: j=0 -> {0,6}@(1,r); j=1 -> {1,7}@(1,r); j=2 -> {2,8}@(1,r) + {0,6}@(1,r-1); every other j has residue weight >= 3 on some touched ring
+
+=== A: the six clean atoms (j13, j7) -> residue pairs (probe C6) ===
+A|(j13,j7)=(0,0)|residue|(1,r):{0,6}
+A|(j13,j7)=(1,1)|residue|(1,r):{1,7}
+A|(j13,j7)=(2,2)|residue|(1,r):{2,8} + (1,r-1):{0,6} [= j=0 atom at slice r-1]
+A|(j13,j7)=(10,4)|residue|(0,r):{4,10} + (0,r+1):{6,12} [= c=6 atom at slice r+1]
+A|(j13,j7)=(11,5)|residue|(0,r):{5,11}
+A|(j13,j7)=(12,6)|residue|(0,r):{6,12}
+A|summary|rule A (half 1): row13(r,j)^row7(r,j) = {j,j+6}@(1,r) for j in {0,1} (+ spill {0,6}@(1,r-1) at j=2); rule B (half 0): row13(r,c+6)^row7(r,c) = {c,c+6}@(0,r) for c in {5,6} (+ spill {6,12}@(0,r+1) at c=4); all pairs at distance C1-C0 = 6; the other 85 x l combinations (j13, j7) have residue weight >= 3 somewhere
+
+=== D: the 20 class-pair decompositions (probe C4); rows relative to the pair's slice r ===
+D|beta=0|pair=(7,8)|Bell(0,0;r)
+D|beta=0|pair=(10,11)|Bell(0,2;r)
+D|beta=0|pair=(9,12)|Bell(0,1;r)
+D|beta=0|pair=(5,11)|row13(r,11) + row7(r,5)
+D|beta=0|pair=(5,10)|row13(r,11) + row7(r,5) + Bell(0,2;r)
+D|beta=0|pair=(6,12)|row13(r,12) + row7(r,6)
+D|beta=0|pair=(6,9)|row13(r,12) + row7(r,6) + Bell(0,1;r)
+D|beta=0|pair=(4,10)|row13(r,10) + row7(r,4) + row13(r+1,12) + row7(r+1,6)
+D|beta=0|pair=(4,11)|row13(r,10) + row7(r,4) + row13(r+1,12) + row7(r+1,6) + Bell(0,2;r)
+D|beta=0|pair=(4,5)|row13(r,10) + row7(r,4) + row13(r+1,12) + row7(r+1,6) + row13(r,11) + row7(r,5) + Bell(0,2;r)
+D|beta=1|pair=(0,3)|Bell(1,0;r)
+D|beta=1|pair=(1,2)|Bell(1,1;r)
+D|beta=1|pair=(4,5)|Bell(1,2;r)
+D|beta=1|pair=(0,6)|row13(r,0) + row7(r,0)
+D|beta=1|pair=(3,6)|row13(r,0) + row7(r,0) + Bell(1,0;r)
+D|beta=1|pair=(1,7)|row13(r,1) + row7(r,1)
+D|beta=1|pair=(2,7)|row13(r,1) + row7(r,1) + Bell(1,1;r)
+D|beta=1|pair=(2,8)|row13(r,2) + row7(r,2) + row13(r-1,0) + row7(r-1,0)
+D|beta=1|pair=(1,8)|row13(r,2) + row7(r,2) + row13(r-1,0) + row7(r-1,0) + Bell(1,1;r)
+D|beta=1|pair=(7,8)|row13(r,1) + row7(r,1) + row13(r,2) + row7(r,2) + row13(r-1,0) + row7(r-1,0) + Bell(1,1;r)
+
+ALL CHECKS PASS

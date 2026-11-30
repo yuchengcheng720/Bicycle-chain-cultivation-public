@@ -1,0 +1,43 @@
+{
+ "circ": "circ/single2_uniform_T.txt",
+ "tag": "single2_uniform",
+ "check": "single2",
+ "circ_md5": "ce486c90aed05f6077d5d387215b1d1c",
+ "mode": "T",
+ "n_ops": 382,
+ "stop_line": 314,
+ "n_noise_channels": 1970,
+ "n_singles": 7140,
+ "p_none": 0.13931946728658592,
+ "a0_first_order": 0.27778358649240004,
+ "a0_used": 0.27778358649240004,
+ "w1_n_malignant": 0,
+ "w1_accept_wrong_mass": 0.0,
+ "w1_delta_1mF": 0.0,
+ "w1_hits": [],
+ "n_pairs": 25468815,
+ "w2_n_malignant": 0,
+ "w2_accept_wrong_mass": 0.0,
+ "w2_delta_1mF": 0.0,
+ "data_qubits": [
+  0,
+  2,
+  6,
+  8,
+  9,
+  11,
+  12
+ ],
+ "check_T_lines": [
+  198,
+  314
+ ],
+ "w2_n_configurations": 0,
+ "w2_configurations": [],
+ "w2_classes_by_data_X": [],
+ "w2_hits": [],
+ "seconds": {
+  "compile_singles": 0.1,
+  "pairs": 343.5
+ }
+}

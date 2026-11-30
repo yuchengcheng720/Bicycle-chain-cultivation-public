@@ -1,0 +1,7 @@
+V0 counts table OK for l=[1, 2, 3, 4, 5, 6, 7]: switch1 n=14l, 6l|6l per type, k=2l; switch2 n=26l, 6l+6l|12l, k=2l
+V1 static OK: even on every ring for odd m in {5,..,21}; rank l(m-1) and ring-op independence for 5!|m; l=1..10
+V2 dense Prop. 2 OK: 60 random Clifford codes (n<=5): Q...Q V = 2^(-r/2) V', V' intertwines L, final space = <w_t P_t>
+V3/V4/V5 OK l=1..7: Choi + symbolic update rule at every step; final = <w_t P_t>; orientations same/mirror/random; Fig. 2(b) and random in-ring pairings; frame correction commuting with ring ops
+V4 other ring sizes OK: random ring-wise embeddings into m'=9,11,17,19 with random in-ring pairings, l=1..4
+V6 reversed CX (X-reset qubit as target): full ring ops logical? [False, False, False]
+ALL VERIFY OK

@@ -1,0 +1,39 @@
+{
+ "m": 7,
+ "l1": 5,
+ "l2": 4,
+ "k": 1,
+ "n": 560,
+ "C1": {
+  "rank": 240,
+  "k": 80,
+  "rings_commute": true,
+  "rings_indep_mod_stab": 80
+ },
+ "C2": {
+  "rank": 240,
+  "k": 80,
+  "rings_commute": true,
+  "rings_indep_mod_stab": 80
+ },
+ "ring_symplectic_identity": true,
+ "n_rings": 80,
+ "rank_S_leftnull": 120,
+ "rank_S_dimformula": 120,
+ "rank_S_dual": 120,
+ "S_leftnull_eq_S_dual": true,
+ "S_in_S1": true,
+ "S_in_S2": true,
+ "rank_V": 360,
+ "rank_Z": 120,
+ "rank_Z_dimformula": 120,
+ "S_eq_Z": true,
+ "S_commutes_R": true,
+ "script": "a_algebra.py",
+ "argv": [
+  "7",
+  "5",
+  "4",
+  "1"
+ ]
+}

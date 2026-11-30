@@ -1,0 +1,13 @@
+PASS l=1 m= 7: dim ker H = 8 = rank[H;R] True; 3000 random normalizer Paulis (2815 logically nontrivial): ring components = ring parities True; #Zbar-flipped rings = wt(e_Z) mod 2 True
+PASS l=2 m= 7: dim ker H = 16 = rank[H;R] True; 3000 random normalizer Paulis (2992 logically nontrivial): ring components = ring parities True; #Zbar-flipped rings = wt(e_Z) mod 2 True
+PASS l=3 m= 7: dim ker H = 24 = rank[H;R] True; 3000 random normalizer Paulis (3000 logically nontrivial): ring components = ring parities True; #Zbar-flipped rings = wt(e_Z) mod 2 True
+PASS l=4 m= 7: dim ker H = 32 = rank[H;R] True; 3000 random normalizer Paulis (3000 logically nontrivial): ring components = ring parities True; #Zbar-flipped rings = wt(e_Z) mod 2 True
+PASS l=5 m= 7: dim ker H = 40 = rank[H;R] True; 3000 random normalizer Paulis (3000 logically nontrivial): ring components = ring parities True; #Zbar-flipped rings = wt(e_Z) mod 2 True
+PASS l=6 m= 7: dim ker H = 48 = rank[H;R] True; 3000 random normalizer Paulis (3000 logically nontrivial): ring components = ring parities True; #Zbar-flipped rings = wt(e_Z) mod 2 True
+PASS l=1 m=13: dim ker H = 14 = rank[H;R] True; 3000 random normalizer Paulis (2800 logically nontrivial): ring components = ring parities True; #Zbar-flipped rings = wt(e_Z) mod 2 True
+PASS l=2 m=13: dim ker H = 28 = rank[H;R] True; 3000 random normalizer Paulis (2986 logically nontrivial): ring components = ring parities True; #Zbar-flipped rings = wt(e_Z) mod 2 True
+PASS l=3 m=13: dim ker H = 42 = rank[H;R] True; 3000 random normalizer Paulis (3000 logically nontrivial): ring components = ring parities True; #Zbar-flipped rings = wt(e_Z) mod 2 True
+PASS l=4 m=13: dim ker H = 56 = rank[H;R] True; 3000 random normalizer Paulis (3000 logically nontrivial): ring components = ring parities True; #Zbar-flipped rings = wt(e_Z) mod 2 True
+PASS l=5 m=13: dim ker H = 70 = rank[H;R] True; 3000 random normalizer Paulis (3000 logically nontrivial): ring components = ring parities True; #Zbar-flipped rings = wt(e_Z) mod 2 True
+PASS l=6 m=13: dim ker H = 84 = rank[H;R] True; 3000 random normalizer Paulis (3000 logically nontrivial): ring components = ring parities True; #Zbar-flipped rings = wt(e_Z) mod 2 True
+V5 ALL PASS

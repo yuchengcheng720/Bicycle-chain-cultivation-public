@@ -1,0 +1,43 @@
+verify_step1_kernel.py — first-switch kernel identity over F8[x]/(x^l-1) (Bezout form)
+zeta = 010 (order 7);  c = 1+zeta^3 = 010;  alpha = 1+zeta^-3 = 111;  beta = zeta^-2+zeta^-4 = 100
+CHECK-1  c, alpha, beta nonzero and alpha+beta = g(zeta^-1) = 011 != 0: True
+CHECK-5  g(zeta) = 000 = 0 and g(zeta^-1) = 011 != 0: True
+CHECK-2  gcd(alpha*x+beta, 1+x) = [1] and gcd(x*A, 1+x) = [1]: both unit -> True
+
+=== l = 1  ===
+CHECK-3  phi(psi(u)) = 0 for all basis u (im psi subseteq ker phi): True
+CHECK-4  dim ker(phi) = 6 - 3 = 3;  dim im(psi) = rank = 3;  equal: True
+
+=== l = 2  ===
+CHECK-3  phi(psi(u)) = 0 for all basis u (im psi subseteq ker phi): True
+CHECK-4  dim ker(phi) = 12 - 6 = 6;  dim im(psi) = rank = 6;  equal: True
+
+=== l = 3  ===
+CHECK-3  phi(psi(u)) = 0 for all basis u (im psi subseteq ker phi): True
+CHECK-4  dim ker(phi) = 18 - 9 = 9;  dim im(psi) = rank = 9;  equal: True
+
+=== l = 4  ===
+CHECK-3  phi(psi(u)) = 0 for all basis u (im psi subseteq ker phi): True
+CHECK-4  dim ker(phi) = 24 - 12 = 12;  dim im(psi) = rank = 12;  equal: True
+
+=== l = 5  ===
+CHECK-3  phi(psi(u)) = 0 for all basis u (im psi subseteq ker phi): True
+CHECK-4  dim ker(phi) = 30 - 15 = 15;  dim im(psi) = rank = 15;  equal: True
+
+=== l = 6  ===
+CHECK-3  phi(psi(u)) = 0 for all basis u (im psi subseteq ker phi): True
+CHECK-4  dim ker(phi) = 36 - 18 = 18;  dim im(psi) = rank = 18;  equal: True
+
+=== l = 7 (7 | l) ===
+CHECK-3  phi(psi(u)) = 0 for all basis u (im psi subseteq ker phi): True
+CHECK-4  dim ker(phi) = 42 - 21 = 21;  dim im(psi) = rank = 21;  equal: True
+
+=== l = 8  ===
+CHECK-3  phi(psi(u)) = 0 for all basis u (im psi subseteq ker phi): True
+CHECK-4  dim ker(phi) = 48 - 24 = 24;  dim im(psi) = rank = 24;  equal: True
+
+=== l = 14 (7 | l) ===
+CHECK-3  phi(psi(u)) = 0 for all basis u (im psi subseteq ker phi): True
+CHECK-4  dim ker(phi) = 84 - 42 = 42;  dim im(psi) = rank = 42;  equal: True
+
+ALL CHECKS PASS: True

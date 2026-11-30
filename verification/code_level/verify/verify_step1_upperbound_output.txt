@@ -1,0 +1,18 @@
+verify_step1_upperbound.py — machine check for the upper-bound argument (general d_old route)
+conventions follow verify_step1_syndromes.py (a=1+y^3+xy^2+xy^4; G1 rows: shifts r={0,1,2} of {0,2,3,4} per ring; script generator index a = paper k, both 0-based -- no 1-off mapping needed)
+
+PASS  U1  per-ring Steane normalizer: dim 4; census wt0/wt3/wt4/wt7 = 1/7/7/1; wt3 = full-ring oplus stabilizer word; wt4 = the seven stabilizer words; wt7 = full ring (non-identity normalizer words have weight >= 3)  [census={0: 1, 3: 7, 4: 7, 7: 1}]
+PASS  U2  N(G1) = direct sum of per-ring Steane normalizers, l=3: dim = 8l = 24, single-ring wt3/wt4/wt7 words span it and all lie in N(G1)  [span_dim=24, inside_normalizer=True]
+PASS  U3  minimum-weight old logicals, l=3: none of weight <= 2 outside rowspace(G1); the weight-3 old logicals are exactly the 14l = 42 single-ring complement words full-ring oplus stabilizer word (odd ring weight)  [wt<=2 outside=0, wt3 old logicals=42, =complement set=True, single-ring=True]
+PASS  U4  general-route witnesses = h1 family, l=3: all 14l witnesses lie outside W1 (harmful), have zero syndrome <w, v_k(r)> = 0, and are translates of the weight-3 word {0,1,3} (S6-w1 family)  [notin_W1=42/42, zero_syndrome=42/42, h1_translates=42/42]
+PASS  U2  N(G1) = direct sum of per-ring Steane normalizers, l=4: dim = 8l = 32, single-ring wt3/wt4/wt7 words span it and all lie in N(G1)  [span_dim=32, inside_normalizer=True]
+PASS  U3  minimum-weight old logicals, l=4: none of weight <= 2 outside rowspace(G1); the weight-3 old logicals are exactly the 14l = 56 single-ring complement words full-ring oplus stabilizer word (odd ring weight)  [wt<=2 outside=0, wt3 old logicals=56, =complement set=True, single-ring=True]
+PASS  U4  general-route witnesses = h1 family, l=4: all 14l witnesses lie outside W1 (harmful), have zero syndrome <w, v_k(r)> = 0, and are translates of the weight-3 word {0,1,3} (S6-w1 family)  [notin_W1=56/56, zero_syndrome=56/56, h1_translates=56/56]
+PASS  U2  N(G1) = direct sum of per-ring Steane normalizers, l=5: dim = 8l = 40, single-ring wt3/wt4/wt7 words span it and all lie in N(G1)  [span_dim=40, inside_normalizer=True]
+PASS  U3  minimum-weight old logicals, l=5: none of weight <= 2 outside rowspace(G1); the weight-3 old logicals are exactly the 14l = 70 single-ring complement words full-ring oplus stabilizer word (odd ring weight)  [wt<=2 outside=0, wt3 old logicals=70, =complement set=True, single-ring=True]
+PASS  U4  general-route witnesses = h1 family, l=5: all 14l witnesses lie outside W1 (harmful), have zero syndrome <w, v_k(r)> = 0, and are translates of the weight-3 word {0,1,3} (S6-w1 family)  [notin_W1=70/70, zero_syndrome=70/70, h1_translates=70/70]
+PASS  U2  N(G1) = direct sum of per-ring Steane normalizers, l=6: dim = 8l = 48, single-ring wt3/wt4/wt7 words span it and all lie in N(G1)  [span_dim=48, inside_normalizer=True]
+PASS  U3  minimum-weight old logicals, l=6: none of weight <= 2 outside rowspace(G1); the weight-3 old logicals are exactly the 14l = 84 single-ring complement words full-ring oplus stabilizer word (odd ring weight)  [wt<=2 outside=0, wt3 old logicals=84, =complement set=True, single-ring=True]
+PASS  U4  general-route witnesses = h1 family, l=6: all 14l witnesses lie outside W1 (harmful), have zero syndrome <w, v_k(r)> = 0, and are translates of the weight-3 word {0,1,3} (S6-w1 family)  [notin_W1=84/84, zero_syndrome=84/84, h1_translates=84/84]
+
+ALL CHECKS PASS

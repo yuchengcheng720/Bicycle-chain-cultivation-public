@@ -1,0 +1,42 @@
+{
+ "circ": "circ/zflag_uniform_T.txt",
+ "tag": "zflag_uniform",
+ "check": "zflag",
+ "circ_md5": "b2767ce601cc7c8ea5ae1a2263ab97e2",
+ "mode": "T",
+ "n_ops": 226,
+ "stop_line": 199,
+ "n_noise_channels": 692,
+ "n_singles": 3054,
+ "p_none": 0.5004006352830107,
+ "a0_first_order": 0.6098977112318257,
+ "a0_used": 0.6098977112318257,
+ "w1_n_malignant": 0,
+ "w1_accept_wrong_mass": 0.0,
+ "w1_delta_1mF": 0.0,
+ "w1_hits": [],
+ "n_pairs": 4650912,
+ "w2_n_malignant": 0,
+ "w2_accept_wrong_mass": 0.0,
+ "w2_delta_1mF": 0.0,
+ "data_qubits": [
+  0,
+  3,
+  7,
+  9,
+  10,
+  12,
+  13
+ ],
+ "check_T_lines": [
+  199
+ ],
+ "w2_n_configurations": 0,
+ "w2_configurations": [],
+ "w2_classes_by_data_X": [],
+ "w2_hits": [],
+ "seconds": {
+  "compile_singles": 0.1,
+  "pairs": 55.9
+ }
+}

@@ -1,0 +1,92 @@
+verify_step1_syndromes.py — syndrome probes for the first-switch distance proof
+conventions: bit (beta,i,j) <-> beta*7l+7i+j; a=1+y^3+xy^2+xy^4; b=a*; G1 rows: shifts r={0,1,2} of {0,2,3,4} per ring; l = [3, 4, 5, 6, 7, 8]
+
+PASS  S1  v_a(x) footprints (half-0: y^a{2,4,5,6}@x, y^a{0,1,2,5}@x+1; half-1: y^a{1,2,3,6}@x, y^a{1,2,3,6}@x-1; l=3..8)
+PASS  S2  v_a(x) in rowspace(G1) and rowspace(H), l=3 (generic F2 solve + explicit certificates)  [rowspace(G1): generic solve=True, explicit 4-piece certificate=True (Steane word identity table=True); rowspace(H): generic solve=True, explicit identity v_a(x)=H(x,a)^H(x,a+2)^H(x,a+3)^H(x,a+4)=True]
+PASS  S2  v_a(x) in rowspace(G1) and rowspace(H), l=4..8
+PASS  S3  rank{v_a(x)} = 3l and dim I1 = rank(G1)+rank(H)-rank([G1;H]) = 3l (l=3..30)  [l=3: rank(G1)=18 rank(H)=18 rank[G1;H]=27 dimI1=9 rank(v_a)=9 | l=4: rank(G1)=24 rank(H)=24 rank[G1;H]=36 dimI1=12 rank(v_a)=12 | l=5: rank(G1)=30 rank(H)=30 rank[G1;H]=45 dimI1=15 rank(v_a)=15 | l=6: rank(G1)=36 rank(H)=36 rank[G1;H]=54 dimI1=18 rank(v_a)=18 | l=7: rank(G1)=42 rank(H)=42 rank[G1;H]=63 dimI1=21 rank(v_a)=21 | l=8: rank(G1)=48 rank(H)=48 rank[G1;H]=72 dimI1=24 rank(v_a)=24 | l=9: rank(G1)=54 rank(H)=54 rank[G1;H]=81 dimI1=27 rank(v_a)=27 | l=10: rank(G1)=60 rank(H)=60 rank[G1;H]=90 dimI1=30 rank(v_a)=30 | l=11: rank(G1)=66 rank(H)=66 rank[G1;H]=99 dimI1=33 rank(v_a)=33 | l=12: rank(G1)=72 rank(H)=72 rank[G1;H]=108 dimI1=36 rank(v_a)=36 | l=13: rank(G1)=78 rank(H)=78 rank[G1;H]=117 dimI1=39 rank(v_a)=39 | l=14: rank(G1)=84 rank(H)=84 rank[G1;H]=126 dimI1=42 rank(v_a)=42 | l=15: rank(G1)=90 rank(H)=90 rank[G1;H]=135 dimI1=45 rank(v_a)=45 | l=16: rank(G1)=96 rank(H)=96 rank[G1;H]=144 dimI1=48 rank(v_a)=48 | l=17: rank(G1)=102 rank(H)=102 rank[G1;H]=153 dimI1=51 rank(v_a)=51 | l=18: rank(G1)=108 rank(H)=108 rank[G1;H]=162 dimI1=54 rank(v_a)=54 | l=19: rank(G1)=114 rank(H)=114 rank[G1;H]=171 dimI1=57 rank(v_a)=57 | l=20: rank(G1)=120 rank(H)=120 rank[G1;H]=180 dimI1=60 rank(v_a)=60 | l=21: rank(G1)=126 rank(H)=126 rank[G1;H]=189 dimI1=63 rank(v_a)=63 | l=22: rank(G1)=132 rank(H)=132 rank[G1;H]=198 dimI1=66 rank(v_a)=66 | l=23: rank(G1)=138 rank(H)=138 rank[G1;H]=207 dimI1=69 rank(v_a)=69 | l=24: rank(G1)=144 rank(H)=144 rank[G1;H]=216 dimI1=72 rank(v_a)=72 | l=25: rank(G1)=150 rank(H)=150 rank[G1;H]=225 dimI1=75 rank(v_a)=75 | l=26: rank(G1)=156 rank(H)=156 rank[G1;H]=234 dimI1=78 rank(v_a)=78 | l=27: rank(G1)=162 rank(H)=162 rank[G1;H]=243 dimI1=81 rank(v_a)=81 | l=28: rank(G1)=168 rank(H)=168 rank[G1;H]=252 dimI1=84 rank(v_a)=84 | l=29: rank(G1)=174 rank(H)=174 rank[G1;H]=261 dimI1=87 rank(v_a)=87 | l=30: rank(G1)=180 rank(H)=180 rank[G1;H]=270 dimI1=90 rank(v_a)=90]
+PASS  S4  (T1) 14 basic syndromes identical for l=3..8; (T2) all nonzero; (T3) translation covariance  [T1(l-identical)=True, T2(all nonzero)=True, T3(translation covariance)=True]
+PASS  S5  same-syndrome classes: all classes singletons => 0 pair types; no pair decompositions needed; full syndromes pairwise distinct  [l=3 class census: 6 rings, 7 singleton classes each (14/14 basic syndromes pairwise distinct); classes of size>=2: 0; pair types: 0 (decomposition machinery vacuous); all 14l full syndromes pairwise distinct for l=3..8: True]
+PASS  S6  w1 h1-translates {r,r+1,r+3} (42 witnesses (2l*7 = 42)), l=3: <w,G1 row>=0
+PASS  S6  w1 h1-translates, l=3: zero syndrome <w,v_a(x)>=0
+PASS  S6  w1 h1-translates, l=3: not in rowspace(G1)+rowspace(H)
+PASS  S6  w1 h1-translates {r,r+1,r+3} (56 witnesses (2l*7 = 56)), l=4: <w,G1 row>=0
+PASS  S6  w1 h1-translates, l=4: zero syndrome <w,v_a(x)>=0
+PASS  S6  w1 h1-translates, l=4: not in rowspace(G1)+rowspace(H)
+PASS  S6  w1 h1-translates {r,r+1,r+3} (70 witnesses (2l*7 = 70)), l=5: <w,G1 row>=0
+PASS  S6  w1 h1-translates, l=5: zero syndrome <w,v_a(x)>=0
+PASS  S6  w1 h1-translates, l=5: not in rowspace(G1)+rowspace(H)
+PASS  S6  w1 h1-translates {r,r+1,r+3} (84 witnesses (2l*7 = 84)), l=6: <w,G1 row>=0
+PASS  S6  w1 h1-translates, l=6: zero syndrome <w,v_a(x)>=0
+PASS  S6  w1 h1-translates, l=6: not in rowspace(G1)+rowspace(H)
+PASS  S6  w1 h1-translates {r,r+1,r+3} (98 witnesses (2l*7 = 98)), l=7: <w,G1 row>=0
+PASS  S6  w1 h1-translates, l=7: zero syndrome <w,v_a(x)>=0
+PASS  S6  w1 h1-translates, l=7: not in rowspace(G1)+rowspace(H)
+PASS  S6  w1 h1-translates {r,r+1,r+3} (112 witnesses (2l*7 = 112)), l=8: <w,G1 row>=0
+PASS  S6  w1 h1-translates, l=8: zero syndrome <w,v_a(x)>=0
+PASS  S6  w1 h1-translates, l=8: not in rowspace(G1)+rowspace(H)
+INFO  S6  w2 uniform strings, l=3: each string pairs oddly with the G1 rows of shift r in {j, j-2, j-3, j-4} (mod 7) ∩ {0,1,2} in every ring; odd shift sets by j (beta=0; beta=1 identical): {0: [0], 1: [1], 2: [0, 2], 3: [0, 1], 4: [0, 1, 2], 5: [1, 2], 6: [2]}
+PASS  S6  w2 uniform strings, l=3: zero syndrome <w,v_a(x)>=0 for all a,x on beta=1 (undetectable)
+PASS  S6  w2 uniform strings, l=3: beta=0 strings detected (nonzero syndrome, = [j-a in {0,1,4,6}] per a)  [beta=0 syndromes by j: {0: (1, 1, 0), 1: (1, 1, 1), 2: (0, 1, 1), 3: (0, 0, 1), 4: (1, 0, 0), 5: (0, 1, 0), 6: (1, 0, 1)} (x-independent: True); beta=1 all zero: (1+x)s_x = 0 mechanism]
+PASS  S6  w2 uniform strings, l=3: not in rowspace(G1)+rowspace(H) (both halves)
+INFO  S6  w2 uniform strings, l=4: each string pairs oddly with the G1 rows of shift r in {j, j-2, j-3, j-4} (mod 7) ∩ {0,1,2} in every ring; odd shift sets by j (beta=0; beta=1 identical): {0: [0], 1: [1], 2: [0, 2], 3: [0, 1], 4: [0, 1, 2], 5: [1, 2], 6: [2]}
+PASS  S6  w2 uniform strings, l=4: zero syndrome <w,v_a(x)>=0 for all a,x on beta=1 (undetectable)
+PASS  S6  w2 uniform strings, l=4: beta=0 strings detected (nonzero syndrome, = [j-a in {0,1,4,6}] per a)  [beta=0 syndromes by j: {0: (1, 1, 0), 1: (1, 1, 1), 2: (0, 1, 1), 3: (0, 0, 1), 4: (1, 0, 0), 5: (0, 1, 0), 6: (1, 0, 1)} (x-independent: True); beta=1 all zero: (1+x)s_x = 0 mechanism]
+PASS  S6  w2 uniform strings, l=4: not in rowspace(G1)+rowspace(H) (both halves)
+INFO  S6  w2 uniform strings, l=5: each string pairs oddly with the G1 rows of shift r in {j, j-2, j-3, j-4} (mod 7) ∩ {0,1,2} in every ring; odd shift sets by j (beta=0; beta=1 identical): {0: [0], 1: [1], 2: [0, 2], 3: [0, 1], 4: [0, 1, 2], 5: [1, 2], 6: [2]}
+PASS  S6  w2 uniform strings, l=5: zero syndrome <w,v_a(x)>=0 for all a,x on beta=1 (undetectable)
+PASS  S6  w2 uniform strings, l=5: beta=0 strings detected (nonzero syndrome, = [j-a in {0,1,4,6}] per a)  [beta=0 syndromes by j: {0: (1, 1, 0), 1: (1, 1, 1), 2: (0, 1, 1), 3: (0, 0, 1), 4: (1, 0, 0), 5: (0, 1, 0), 6: (1, 0, 1)} (x-independent: True); beta=1 all zero: (1+x)s_x = 0 mechanism]
+PASS  S6  w2 uniform strings, l=5: not in rowspace(G1)+rowspace(H) (both halves)
+INFO  S6  w2 uniform strings, l=6: each string pairs oddly with the G1 rows of shift r in {j, j-2, j-3, j-4} (mod 7) ∩ {0,1,2} in every ring; odd shift sets by j (beta=0; beta=1 identical): {0: [0], 1: [1], 2: [0, 2], 3: [0, 1], 4: [0, 1, 2], 5: [1, 2], 6: [2]}
+PASS  S6  w2 uniform strings, l=6: zero syndrome <w,v_a(x)>=0 for all a,x on beta=1 (undetectable)
+PASS  S6  w2 uniform strings, l=6: beta=0 strings detected (nonzero syndrome, = [j-a in {0,1,4,6}] per a)  [beta=0 syndromes by j: {0: (1, 1, 0), 1: (1, 1, 1), 2: (0, 1, 1), 3: (0, 0, 1), 4: (1, 0, 0), 5: (0, 1, 0), 6: (1, 0, 1)} (x-independent: True); beta=1 all zero: (1+x)s_x = 0 mechanism]
+PASS  S6  w2 uniform strings, l=6: not in rowspace(G1)+rowspace(H) (both halves)
+INFO  S6  w2 uniform strings, l=7: each string pairs oddly with the G1 rows of shift r in {j, j-2, j-3, j-4} (mod 7) ∩ {0,1,2} in every ring; odd shift sets by j (beta=0; beta=1 identical): {0: [0], 1: [1], 2: [0, 2], 3: [0, 1], 4: [0, 1, 2], 5: [1, 2], 6: [2]}
+PASS  S6  w2 uniform strings, l=7: zero syndrome <w,v_a(x)>=0 for all a,x on beta=1 (undetectable)
+PASS  S6  w2 uniform strings, l=7: beta=0 strings detected (nonzero syndrome, = [j-a in {0,1,4,6}] per a)  [beta=0 syndromes by j: {0: (1, 1, 0), 1: (1, 1, 1), 2: (0, 1, 1), 3: (0, 0, 1), 4: (1, 0, 0), 5: (0, 1, 0), 6: (1, 0, 1)} (x-independent: True); beta=1 all zero: (1+x)s_x = 0 mechanism]
+PASS  S6  w2 uniform strings, l=7: not in rowspace(G1)+rowspace(H) (both halves)
+INFO  S6  w2 uniform strings, l=8: each string pairs oddly with the G1 rows of shift r in {j, j-2, j-3, j-4} (mod 7) ∩ {0,1,2} in every ring; odd shift sets by j (beta=0; beta=1 identical): {0: [0], 1: [1], 2: [0, 2], 3: [0, 1], 4: [0, 1, 2], 5: [1, 2], 6: [2]}
+PASS  S6  w2 uniform strings, l=8: zero syndrome <w,v_a(x)>=0 for all a,x on beta=1 (undetectable)
+PASS  S6  w2 uniform strings, l=8: beta=0 strings detected (nonzero syndrome, = [j-a in {0,1,4,6}] per a)  [beta=0 syndromes by j: {0: (1, 1, 0), 1: (1, 1, 1), 2: (0, 1, 1), 3: (0, 0, 1), 4: (1, 0, 0), 5: (0, 1, 0), 6: (1, 0, 1)} (x-independent: True); beta=1 all zero: (1+x)s_x = 0 mechanism]
+PASS  S6  w2 uniform strings, l=8: not in rowspace(G1)+rowspace(H) (both halves)
+PASS  S7  G1 rows even per-ring weight, l=3  [all 6l G1 rows: weight 4 in their own ring, 0 elsewhere (even per ring)]
+PASS  S7  H rows meet each (half,ring) in 0 or 2 qubits, l=3  [all 7l H rows: weight in {0,2} per (half,ring)]
+PASS  S7  G1 rows even per-ring weight, l=4  [all 6l G1 rows: weight 4 in their own ring, 0 elsewhere (even per ring)]
+PASS  S7  H rows meet each (half,ring) in 0 or 2 qubits, l=4  [all 7l H rows: weight in {0,2} per (half,ring)]
+PASS  S7  G1 rows even per-ring weight, l=5  [all 6l G1 rows: weight 4 in their own ring, 0 elsewhere (even per ring)]
+PASS  S7  H rows meet each (half,ring) in 0 or 2 qubits, l=5  [all 7l H rows: weight in {0,2} per (half,ring)]
+PASS  S7  G1 rows even per-ring weight, l=6  [all 6l G1 rows: weight 4 in their own ring, 0 elsewhere (even per ring)]
+PASS  S7  H rows meet each (half,ring) in 0 or 2 qubits, l=6  [all 7l H rows: weight in {0,2} per (half,ring)]
+PASS  S7  G1 rows even per-ring weight, l=7  [all 6l G1 rows: weight 4 in their own ring, 0 elsewhere (even per ring)]
+PASS  S7  H rows meet each (half,ring) in 0 or 2 qubits, l=7  [all 7l H rows: weight in {0,2} per (half,ring)]
+PASS  S7  G1 rows even per-ring weight, l=8  [all 6l G1 rows: weight 4 in their own ring, 0 elsewhere (even per ring)]
+PASS  S7  H rows meet each (half,ring) in 0 or 2 qubits, l=8  [all 7l H rows: weight in {0,2} per (half,ring)]
+
+=== T1: 14 basic syndromes c(beta,0,j), 6 bits a-major (a0d0 a0d1 | a1d0 a1d1 | a2d0 a2d1); d in {0,-1} for beta=0, {0,+1} for beta=1 ===
+=== verified identical for l = 3..8 (probe S4-T1) ===
+T1|beta=0|j=0|011011
+T1|beta=0|j=1|010110
+T1|beta=0|j=2|110101
+T1|beta=0|j=3|001101
+T1|beta=0|j=4|100011
+T1|beta=0|j=5|111000
+T1|beta=0|j=6|101110
+T1|beta=1|j=0|001100
+T1|beta=1|j=1|110011
+T1|beta=1|j=2|111100
+T1|beta=1|j=3|111111
+T1|beta=1|j=4|001111
+T1|beta=1|j=5|000011
+T1|beta=1|j=6|110000
+T1|check|l=3..8|identical=True
+
+=== T2: same-syndrome pair-type decompositions (pair type -> G1/H rows, ring-relative indices) ===
+T2|pair_types=0
+T2|note=all 14 basic syndromes are pairwise distinct, so no two distinct qubits share a syndrome on any l in 3..8; no class of size >= 2 exists and the decomposition table is empty
+
+=== NOTES: facts recorded by the probes above ===
+NOTE|1|S6-w2: each uniform string pairs oddly with the G1 rows of shift r in {j, j-2, j-3, j-4} (mod 7) ∩ {0,1,2} in every ring (see the INFO lines above); half-1 strings have zero syndrome (undetectable), and the strings of both halves lie outside W1.
+NOTE|2|S6-w2: half-0 uniform strings are detected (nonzero syndrome [j-a in {0,1,4,6}] per a); only the half-1 strings have zero syndrome.
+NOTE|3|S5: all 14 basic syndromes (and all 14l full syndromes, l=3..8) are pairwise distinct (proof of Lemma 9(iii): no two rows of Table II are equal); the T2 table is empty.
+
+ALL CHECKS PASS

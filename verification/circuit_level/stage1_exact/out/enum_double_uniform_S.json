@@ -1,0 +1,42 @@
+{
+ "circ": "circ/double_uniform_S.stim",
+ "tag": "double_uniform",
+ "check": "double",
+ "circ_md5": "ebc771d8f74562912abda3aaee9348c4",
+ "mode": "S",
+ "n_ops": 196,
+ "stop_line": 172,
+ "n_noise_channels": 518,
+ "n_singles": 2444,
+ "p_none": 0.5955564068773637,
+ "a0_first_order": 0.6800113527975771,
+ "a0_used": 0.6800113527975771,
+ "w1_n_malignant": 0,
+ "w1_accept_wrong_mass": 0.0,
+ "w1_delta_1mF": 0.0,
+ "w1_hits": [],
+ "n_pairs": 2975653,
+ "w2_n_malignant": 0,
+ "w2_accept_wrong_mass": 0.0,
+ "w2_delta_1mF": 0.0,
+ "data_qubits": [
+  0,
+  3,
+  7,
+  9,
+  10,
+  12,
+  13
+ ],
+ "check_T_lines": [
+  172
+ ],
+ "w2_n_configurations": 0,
+ "w2_configurations": [],
+ "w2_classes_by_data_X": [],
+ "w2_hits": [],
+ "seconds": {
+  "compile_singles": 0.0,
+  "pairs": 34.5
+ }
+}

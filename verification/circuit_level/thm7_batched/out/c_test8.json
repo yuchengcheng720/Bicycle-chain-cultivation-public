@@ -1,0 +1,301 @@
+{
+ "results": {
+  "2": {
+   "field_conf": [
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     3,
+     7
+    ],
+    [
+     5,
+     1,
+     10
+    ],
+    [
+     5,
+     3,
+     4
+    ],
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     1,
+     2,
+     10
+    ],
+    [
+     9,
+     0,
+     7
+    ],
+    [
+     9,
+     2,
+     4
+    ]
+   ],
+   "matches_explicit_list": true,
+   "k1": {
+    "weight": 8,
+    "SE_zero": true,
+    "SE_weight": 0,
+    "Pi_nonzero": true,
+    "Pi_weight": 8
+   },
+   "k2": {
+    "weight": 8,
+    "SE_zero": false,
+    "SE_weight": 62,
+    "Pi_nonzero": true,
+    "Pi_weight": 8
+   }
+  },
+  "3": {
+   "field_conf": [
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     5,
+     7
+    ],
+    [
+     5,
+     1,
+     10
+    ],
+    [
+     5,
+     5,
+     4
+    ],
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     1,
+     3,
+     10
+    ],
+    [
+     9,
+     0,
+     7
+    ],
+    [
+     9,
+     3,
+     4
+    ]
+   ],
+   "matches_explicit_list": true,
+   "k1": {
+    "weight": 8,
+    "SE_zero": true,
+    "SE_weight": 0,
+    "Pi_nonzero": true,
+    "Pi_weight": 8
+   },
+   "k2": {
+    "weight": 8,
+    "SE_zero": false,
+    "SE_weight": 92,
+    "Pi_nonzero": true,
+    "Pi_weight": 8
+   }
+  },
+  "4": {
+   "field_conf": [
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     7,
+     7
+    ],
+    [
+     5,
+     1,
+     10
+    ],
+    [
+     5,
+     7,
+     4
+    ],
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     1,
+     4,
+     10
+    ],
+    [
+     9,
+     0,
+     7
+    ],
+    [
+     9,
+     4,
+     4
+    ]
+   ],
+   "matches_explicit_list": true,
+   "k1": {
+    "weight": 8,
+    "SE_zero": true,
+    "SE_weight": 0,
+    "Pi_nonzero": true,
+    "Pi_weight": 8
+   },
+   "k2": {
+    "weight": 8,
+    "SE_zero": false,
+    "SE_weight": 122,
+    "Pi_nonzero": true,
+    "Pi_weight": 8
+   }
+  },
+  "5": {
+   "field_conf": [
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     9,
+     7
+    ],
+    [
+     5,
+     1,
+     10
+    ],
+    [
+     5,
+     9,
+     4
+    ],
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     1,
+     5,
+     10
+    ],
+    [
+     9,
+     0,
+     7
+    ],
+    [
+     9,
+     5,
+     4
+    ]
+   ],
+   "matches_explicit_list": true,
+   "k1": {
+    "weight": 8,
+    "SE_zero": true,
+    "SE_weight": 0,
+    "Pi_nonzero": true,
+    "Pi_weight": 8
+   },
+   "k2": {
+    "weight": 8,
+    "SE_zero": false,
+    "SE_weight": 134,
+    "Pi_nonzero": true,
+    "Pi_weight": 8
+   }
+  },
+  "6": {
+   "field_conf": [
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     11,
+     7
+    ],
+    [
+     5,
+     1,
+     10
+    ],
+    [
+     5,
+     11,
+     4
+    ],
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     1,
+     6,
+     10
+    ],
+    [
+     9,
+     0,
+     7
+    ],
+    [
+     9,
+     6,
+     4
+    ]
+   ],
+   "matches_explicit_list": true,
+   "k1": {
+    "weight": 8,
+    "SE_zero": true,
+    "SE_weight": 0,
+    "Pi_nonzero": true,
+    "Pi_weight": 8
+   },
+   "k2": {
+    "weight": 8,
+    "SE_zero": false,
+    "SE_weight": 176,
+    "Pi_nonzero": true,
+    "Pi_weight": 8
+   }
+  }
+ },
+ "script": "c_test8.py",
+ "argv": []
+}

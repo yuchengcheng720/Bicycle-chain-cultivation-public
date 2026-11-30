@@ -1,0 +1,33 @@
+PASS A l=1 m= 7 n= 14: wt8=True pair-even=True ring-even=True (ring overlaps [4]) rank=6 rank[H;R]=8 k=2; random wt(c+r_x)=m|x| mod 4: True
+PASS A l=2 m= 7 n= 28: wt8=True pair-even=True ring-even=True (ring overlaps [2]) rank=12 rank[H;R]=16 k=4; random wt(c+r_x)=m|x| mod 4: True
+PASS A l=3 m= 7 n= 42: wt8=True pair-even=True ring-even=True (ring overlaps [0, 2]) rank=18 rank[H;R]=24 k=6; random wt(c+r_x)=m|x| mod 4: True
+PASS A l=4 m= 7 n= 56: wt8=True pair-even=True ring-even=True (ring overlaps [0, 2]) rank=24 rank[H;R]=32 k=8; random wt(c+r_x)=m|x| mod 4: True
+PASS A l=5 m= 7 n= 70: wt8=True pair-even=True ring-even=True (ring overlaps [0, 2]) rank=30 rank[H;R]=40 k=10; random wt(c+r_x)=m|x| mod 4: True
+PASS A l=6 m= 7 n= 84: wt8=True pair-even=True ring-even=True (ring overlaps [0, 2]) rank=36 rank[H;R]=48 k=12; random wt(c+r_x)=m|x| mod 4: True
+PASS A l=1 m=13 n= 26: wt8=True pair-even=True ring-even=True (ring overlaps [4]) rank=12 rank[H;R]=14 k=2; random wt(c+r_x)=m|x| mod 4: True
+PASS A l=2 m=13 n= 52: wt8=True pair-even=True ring-even=True (ring overlaps [2]) rank=24 rank[H;R]=28 k=4; random wt(c+r_x)=m|x| mod 4: True
+PASS A l=3 m=13 n= 78: wt8=True pair-even=True ring-even=True (ring overlaps [0, 2]) rank=36 rank[H;R]=42 k=6; random wt(c+r_x)=m|x| mod 4: True
+PASS A l=4 m=13 n=104: wt8=True pair-even=True ring-even=True (ring overlaps [0, 2]) rank=48 rank[H;R]=56 k=8; random wt(c+r_x)=m|x| mod 4: True
+PASS A l=5 m=13 n=130: wt8=True pair-even=True ring-even=True (ring overlaps [0, 2]) rank=60 rank[H;R]=70 k=10; random wt(c+r_x)=m|x| mod 4: True
+PASS A l=6 m=13 n=156: wt8=True pair-even=True ring-even=True (ring overlaps [0, 2]) rank=72 rank[H;R]=84 k=12; random wt(c+r_x)=m|x| mod 4: True
+PASS B l=1 m= 7: S^n on all 4 code states x 64 amplitudes equals tensor product of ring factor [[(1+0j), 0j], [0j, (-0-1j)]]
+PASS B l=1 m= 7: HXmY^n on all 4 code states x 64 amplitudes equals tensor product of ring factor [[0j, (0.707-0.707j)], [(0.707+0.707j), 0j]]
+PASS B l=1 m= 7: HXpY^n on all 4 code states x 64 amplitudes equals tensor product of ring factor [[0j, (0.707+0.707j)], [(0.707-0.707j), 0j]]
+PASS B l=2 m= 7: S^n on all 16 code states x 4096 amplitudes equals tensor product of ring factor [[(1+0j), 0j], [0j, (-0-1j)]]
+PASS B l=2 m= 7: HXmY^n on all 16 code states x 4096 amplitudes equals tensor product of ring factor [[0j, (0.707-0.707j)], [(0.707+0.707j), 0j]]
+PASS B l=2 m= 7: HXpY^n on all 16 code states x 4096 amplitudes equals tensor product of ring factor [[0j, (0.707+0.707j)], [(0.707-0.707j), 0j]]
+PASS B l=3 m= 7: S^n on all 64 code states x 262144 amplitudes equals tensor product of ring factor [[(1+0j), 0j], [0j, (-0-1j)]]
+PASS B l=3 m= 7: HXmY^n on all 64 code states x 262144 amplitudes equals tensor product of ring factor [[0j, (0.707-0.707j)], [(0.707+0.707j), 0j]]
+PASS B l=3 m= 7: HXpY^n on all 64 code states x 262144 amplitudes equals tensor product of ring factor [[0j, (0.707+0.707j)], [(0.707-0.707j), 0j]]
+PASS B l=1 m=13: S^n on all 4 code states x 4096 amplitudes equals tensor product of ring factor [[(1+0j), 0j], [0j, 1j]]
+PASS B l=1 m=13: HXmY^n on all 4 code states x 4096 amplitudes equals tensor product of ring factor [[0j, (-0.707-0.707j)], [(-0.707+0.707j), 0j]]
+PASS B l=1 m=13: HXpY^n on all 4 code states x 4096 amplitudes equals tensor product of ring factor [[(-0+0j), (-0.707+0.707j)], [(-0.707-0.707j), (-0+0j)]]
+PASS B l=2 m=13: S^n on all 16 code states x 16777216 amplitudes equals tensor product of ring factor [[(1+0j), 0j], [0j, 1j]]
+PASS B l=2 m=13: HXmY^n on all 16 code states x 16777216 amplitudes equals tensor product of ring factor [[0j, (-0.707-0.707j)], [(-0.707+0.707j), 0j]]
+PASS B l=2 m=13: HXpY^n on all 16 code states x 16777216 amplitudes equals tensor product of ring factor [[(-0+0j), (-0.707+0.707j)], [(-0.707-0.707j), (-0+0j)]]
+PASS C BC(1,7) dense: four code states stabilized (+1) by all 14 checks
+PASS C BC(1,7) dense: ring operators act as Z-bar (diag) and X-bar (flip) on the code basis
+PASS C BC(1,7) dense S^14: leakage 0.0e+00, logical matrix = ring factor (x) ring factor exactly [max dev 0.0e+00]
+PASS C BC(1,7) dense H_{X,-Y}^14: leakage 2.2e-16, logical matrix = ring factor (x) ring factor exactly [max dev 1.1e-15]
+PASS C BC(1,7) dense H_{X,+Y}^14: leakage 2.2e-16, logical matrix = ring factor (x) ring factor exactly [max dev 1.1e-15]
+V2 ALL PASS

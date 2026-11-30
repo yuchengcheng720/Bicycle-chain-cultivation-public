@@ -1,0 +1,252 @@
+{
+ "script": "geometry.py",
+ "layout": "BC(5,13) torus of 5x13 cells, both beta halves sharing cells, R half shifted along j by shiftR",
+ "by_shift": [
+  {
+   "shiftR": 0,
+   "bc13_check_support_diam_L1_max": 8.0,
+   "bc13_check_support_diam_Linf_max": 6.0,
+   "bc7_check_support_diam_L1_max": 8.0,
+   "bc7_check_support_diam_Linf_max": 6.0,
+   "cat_fg_L1": {
+    "1.0": 14,
+    "6.0": 21
+   },
+   "tree_edge_L1_max": {
+    "split": 8.5,
+    "merge": 7.5
+   },
+   "tree_edge_L1_mean": {
+    "split": 4.89,
+    "merge": 3.48
+   }
+  },
+  {
+   "shiftR": 1,
+   "bc13_check_support_diam_L1_max": 8.0,
+   "bc13_check_support_diam_Linf_max": 6.0,
+   "bc7_check_support_diam_L1_max": 8.0,
+   "bc7_check_support_diam_Linf_max": 6.0,
+   "cat_fg_L1": {
+    "1.0": 14,
+    "6.0": 21
+   },
+   "tree_edge_L1_max": {
+    "split": 8.5,
+    "merge": 8.5
+   },
+   "tree_edge_L1_mean": {
+    "split": 4.76,
+    "merge": 3.82
+   }
+  },
+  {
+   "shiftR": 2,
+   "bc13_check_support_diam_L1_max": 8.0,
+   "bc13_check_support_diam_Linf_max": 6.0,
+   "bc7_check_support_diam_L1_max": 8.0,
+   "bc7_check_support_diam_Linf_max": 6.0,
+   "cat_fg_L1": {
+    "1.0": 14,
+    "5.0": 21
+   },
+   "tree_edge_L1_max": {
+    "split": 8.0,
+    "merge": 8.0
+   },
+   "tree_edge_L1_mean": {
+    "split": 4.74,
+    "merge": 3.78
+   }
+  },
+  {
+   "shiftR": 3,
+   "bc13_check_support_diam_L1_max": 7.0,
+   "bc13_check_support_diam_Linf_max": 5.0,
+   "bc7_check_support_diam_L1_max": 7.0,
+   "bc7_check_support_diam_Linf_max": 6.0,
+   "cat_fg_L1": {
+    "1.0": 14,
+    "4.0": 21
+   },
+   "tree_edge_L1_max": {
+    "split": 8.5,
+    "merge": 8.5
+   },
+   "tree_edge_L1_mean": {
+    "split": 4.6,
+    "merge": 3.68
+   }
+  },
+  {
+   "shiftR": 4,
+   "bc13_check_support_diam_L1_max": 6.0,
+   "bc13_check_support_diam_Linf_max": 4.0,
+   "bc7_check_support_diam_L1_max": 8.0,
+   "bc7_check_support_diam_Linf_max": 6.0,
+   "cat_fg_L1": {
+    "1.0": 14,
+    "3.0": 21
+   },
+   "tree_edge_L1_max": {
+    "split": 9.0,
+    "merge": 9.0
+   },
+   "tree_edge_L1_mean": {
+    "split": 4.63,
+    "merge": 3.63
+   }
+  },
+  {
+   "shiftR": 5,
+   "bc13_check_support_diam_L1_max": 5.0,
+   "bc13_check_support_diam_Linf_max": 5.0,
+   "bc7_check_support_diam_L1_max": 8.0,
+   "bc7_check_support_diam_Linf_max": 6.0,
+   "cat_fg_L1": {
+    "1.0": 14,
+    "2.0": 21
+   },
+   "tree_edge_L1_max": {
+    "split": 8.5,
+    "merge": 8.5
+   },
+   "tree_edge_L1_mean": {
+    "split": 4.57,
+    "merge": 3.57
+   }
+  },
+  {
+   "shiftR": 6,
+   "bc13_check_support_diam_L1_max": 6.0,
+   "bc13_check_support_diam_Linf_max": 6.0,
+   "bc7_check_support_diam_L1_max": 8.0,
+   "bc7_check_support_diam_Linf_max": 6.0,
+   "cat_fg_L1": {
+    "1.0": 35
+   },
+   "tree_edge_L1_max": {
+    "split": 8.0,
+    "merge": 8.0
+   },
+   "tree_edge_L1_mean": {
+    "split": 4.52,
+    "merge": 3.52
+   }
+  },
+  {
+   "shiftR": 7,
+   "bc13_check_support_diam_L1_max": 6.0,
+   "bc13_check_support_diam_Linf_max": 6.0,
+   "bc7_check_support_diam_L1_max": 8.0,
+   "bc7_check_support_diam_Linf_max": 6.0,
+   "cat_fg_L1": {
+    "1.0": 14,
+    "0.0": 21
+   },
+   "tree_edge_L1_max": {
+    "split": 7.5,
+    "merge": 8.5
+   },
+   "tree_edge_L1_mean": {
+    "split": 4.47,
+    "merge": 3.48
+   }
+  },
+  {
+   "shiftR": 8,
+   "bc13_check_support_diam_L1_max": 7.0,
+   "bc13_check_support_diam_Linf_max": 6.0,
+   "bc7_check_support_diam_L1_max": 8.0,
+   "bc7_check_support_diam_Linf_max": 6.0,
+   "cat_fg_L1": {
+    "1.0": 35
+   },
+   "tree_edge_L1_max": {
+    "split": 8.0,
+    "merge": 9.0
+   },
+   "tree_edge_L1_mean": {
+    "split": 4.43,
+    "merge": 3.46
+   }
+  },
+  {
+   "shiftR": 9,
+   "bc13_check_support_diam_L1_max": 7.0,
+   "bc13_check_support_diam_Linf_max": 6.0,
+   "bc7_check_support_diam_L1_max": 7.0,
+   "bc7_check_support_diam_Linf_max": 6.0,
+   "cat_fg_L1": {
+    "1.0": 14,
+    "2.0": 21
+   },
+   "tree_edge_L1_max": {
+    "split": 7.5,
+    "merge": 8.5
+   },
+   "tree_edge_L1_mean": {
+    "split": 4.46,
+    "merge": 3.46
+   }
+  },
+  {
+   "shiftR": 10,
+   "bc13_check_support_diam_L1_max": 8.0,
+   "bc13_check_support_diam_Linf_max": 6.0,
+   "bc7_check_support_diam_L1_max": 8.0,
+   "bc7_check_support_diam_Linf_max": 6.0,
+   "cat_fg_L1": {
+    "1.0": 14,
+    "3.0": 21
+   },
+   "tree_edge_L1_max": {
+    "split": 8.0,
+    "merge": 9.0
+   },
+   "tree_edge_L1_mean": {
+    "split": 4.55,
+    "merge": 3.47
+   }
+  },
+  {
+   "shiftR": 11,
+   "bc13_check_support_diam_L1_max": 8.0,
+   "bc13_check_support_diam_Linf_max": 6.0,
+   "bc7_check_support_diam_L1_max": 8.0,
+   "bc7_check_support_diam_Linf_max": 6.0,
+   "cat_fg_L1": {
+    "1.0": 14,
+    "4.0": 21
+   },
+   "tree_edge_L1_max": {
+    "split": 8.5,
+    "merge": 8.5
+   },
+   "tree_edge_L1_mean": {
+    "split": 4.64,
+    "merge": 3.46
+   }
+  },
+  {
+   "shiftR": 12,
+   "bc13_check_support_diam_L1_max": 8.0,
+   "bc13_check_support_diam_Linf_max": 6.0,
+   "bc7_check_support_diam_L1_max": 8.0,
+   "bc7_check_support_diam_Linf_max": 6.0,
+   "cat_fg_L1": {
+    "1.0": 14,
+    "5.0": 21
+   },
+   "tree_edge_L1_max": {
+    "split": 9.0,
+    "merge": 8.0
+   },
+   "tree_edge_L1_mean": {
+    "split": 4.79,
+    "merge": 3.47
+   }
+  }
+ ],
+ "torus_diameter_L1": 8
+}

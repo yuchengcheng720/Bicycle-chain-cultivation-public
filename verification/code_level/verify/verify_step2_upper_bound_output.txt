@@ -1,0 +1,89 @@
+== Part A: l-independent identities over F2[x^{+-1}][y] ==
+PASS A1  bhat := y^4 b = x^-1 + y + x^-1 y^2 + y^4 (monic in y, constant term x^-1)
+PASS A2  a = (1+y) abar, abar = 1 + y + (1+x)y^2 + x y^3
+PASS A3  a + x bhat = y (1+y)(x+y)
+PASS A4  abar(x,1) = 1
+PASS A5  abar(x,x) = Phi5(x)
+PASS A6  abar = Phi5(x) + (x+y) q, q = (1+x+x^2+x^3) + (1+x+x^2) y + x y^2
+PASS A7  (1+y^3)(1+y+y^2) = Sigma_6
+PASS A8  (1+y) Sigma_7 = 1 + y^7
+PASS A9  (1+y^3)^2 = 1 + y^6
+PASS A10 (1+y)(1+y+y^2) = 1 + y^3
+PASS A11 a == x(y + y^2) mod (1+y^3)
+PASS A12 (y+y^2)^2 == y + y^2 mod (1+y^3)
+PASS A13 y^4 + y^5 == y + y^2 mod (1+y^3)
+PASS A13a bhat = (1+y) bbar
+PASS A13b abar + x bbar = y (x+y)
+PASS A13c abar == x y mod 1+y+y^2
+PASS A13d (1+y)(1+y+y^2)^2 = Sigma_6
+PASS A14 b == y^3 bhat mod (y^7-1)
+PASS A15 b == y^9 bhat mod (y^13-1), y^7 * y^9 == y^3, y^7 * y^6 == 1 mod (y^13-1)
+
+== Part B: l = 1..30 ==
+l= 1: dim I2=  3 (3l+4[5|l]=  3)  dim K=0  dim Kc=0  ALL PASS
+l= 2: dim I2=  6 (3l+4[5|l]=  6)  dim K=0  dim Kc=0  ALL PASS
+l= 3: dim I2=  9 (3l+4[5|l]=  9)  dim K=0  dim Kc=0  ALL PASS
+l= 4: dim I2= 12 (3l+4[5|l]= 12)  dim K=0  dim Kc=0  ALL PASS
+l= 5: dim I2= 19 (3l+4[5|l]= 19)  dim K=4  dim Kc=4  ALL PASS
+l= 6: dim I2= 18 (3l+4[5|l]= 18)  dim K=0  dim Kc=0  ALL PASS
+l= 7: dim I2= 21 (3l+4[5|l]= 21)  dim K=0  dim Kc=0  ALL PASS
+l= 8: dim I2= 24 (3l+4[5|l]= 24)  dim K=0  dim Kc=0  ALL PASS
+l= 9: dim I2= 27 (3l+4[5|l]= 27)  dim K=0  dim Kc=0  ALL PASS
+l=10: dim I2= 34 (3l+4[5|l]= 34)  dim K=4  dim Kc=4  ALL PASS
+l=11: dim I2= 33 (3l+4[5|l]= 33)  dim K=0  dim Kc=0  ALL PASS
+l=12: dim I2= 36 (3l+4[5|l]= 36)  dim K=0  dim Kc=0  ALL PASS
+l=13: dim I2= 39 (3l+4[5|l]= 39)  dim K=0  dim Kc=0  ALL PASS
+l=14: dim I2= 42 (3l+4[5|l]= 42)  dim K=0  dim Kc=0  ALL PASS
+l=15: dim I2= 49 (3l+4[5|l]= 49)  dim K=4  dim Kc=4  ALL PASS
+l=16: dim I2= 48 (3l+4[5|l]= 48)  dim K=0  dim Kc=0  ALL PASS
+l=17: dim I2= 51 (3l+4[5|l]= 51)  dim K=0  dim Kc=0  ALL PASS
+l=18: dim I2= 54 (3l+4[5|l]= 54)  dim K=0  dim Kc=0  ALL PASS
+l=19: dim I2= 57 (3l+4[5|l]= 57)  dim K=0  dim Kc=0  ALL PASS
+l=20: dim I2= 64 (3l+4[5|l]= 64)  dim K=4  dim Kc=4  ALL PASS
+l=21: dim I2= 63 (3l+4[5|l]= 63)  dim K=0  dim Kc=0  ALL PASS
+l=22: dim I2= 66 (3l+4[5|l]= 66)  dim K=0  dim Kc=0  ALL PASS
+l=23: dim I2= 69 (3l+4[5|l]= 69)  dim K=0  dim Kc=0  ALL PASS
+l=24: dim I2= 72 (3l+4[5|l]= 72)  dim K=0  dim Kc=0  ALL PASS
+l=25: dim I2= 79 (3l+4[5|l]= 79)  dim K=4  dim Kc=4  ALL PASS
+l=26: dim I2= 78 (3l+4[5|l]= 78)  dim K=0  dim Kc=0  ALL PASS
+l=27: dim I2= 81 (3l+4[5|l]= 81)  dim K=0  dim Kc=0  ALL PASS
+l=28: dim I2= 84 (3l+4[5|l]= 84)  dim K=0  dim Kc=0  ALL PASS
+l=29: dim I2= 87 (3l+4[5|l]= 87)  dim K=0  dim Kc=0  ALL PASS
+l=30: dim I2= 94 (3l+4[5|l]= 94)  dim K=4  dim Kc=4  ALL PASS
+PASS B   l = 1..30: dim I2 = 3l+4[5|l]; S in I2, dim 3l, phi|S bijective; I2 Bell-consistent on half 0; I2 = S + K directly; Kc (conditions (i)-(iii)) = K, dim 4[5|l]; every chain step on a basis of Kc; z -> lambda injective with reconstruction; Phi5 lambda = 0; dim Ann(Phi5) = 4[5|l]; psi in K with lambda(psi) = (1+x^2) theta
+
+== Part C: l = 1..30, the paper's proof (W_2^perp count) ==
+l= 1: dim I2=  3  dim W2perp=  5  dim K=0  ALL PASS
+l= 2: dim I2=  6  dim W2perp= 10  dim K=0  ALL PASS
+l= 3: dim I2=  9  dim W2perp= 15  dim K=0  ALL PASS
+l= 4: dim I2= 12  dim W2perp= 20  dim K=0  ALL PASS
+l= 5: dim I2= 19  dim W2perp= 29  dim K=4  ALL PASS
+l= 6: dim I2= 18  dim W2perp= 30  dim K=0  ALL PASS
+l= 7: dim I2= 21  dim W2perp= 35  dim K=0  ALL PASS
+l= 8: dim I2= 24  dim W2perp= 40  dim K=0  ALL PASS
+l= 9: dim I2= 27  dim W2perp= 45  dim K=0  ALL PASS
+l=10: dim I2= 34  dim W2perp= 54  dim K=4  ALL PASS
+l=11: dim I2= 33  dim W2perp= 55  dim K=0  ALL PASS
+l=12: dim I2= 36  dim W2perp= 60  dim K=0  ALL PASS
+l=13: dim I2= 39  dim W2perp= 65  dim K=0  ALL PASS
+l=14: dim I2= 42  dim W2perp= 70  dim K=0  ALL PASS
+l=15: dim I2= 49  dim W2perp= 79  dim K=4  ALL PASS
+l=16: dim I2= 48  dim W2perp= 80  dim K=0  ALL PASS
+l=17: dim I2= 51  dim W2perp= 85  dim K=0  ALL PASS
+l=18: dim I2= 54  dim W2perp= 90  dim K=0  ALL PASS
+l=19: dim I2= 57  dim W2perp= 95  dim K=0  ALL PASS
+l=20: dim I2= 64  dim W2perp=104  dim K=4  ALL PASS
+l=21: dim I2= 63  dim W2perp=105  dim K=0  ALL PASS
+l=22: dim I2= 66  dim W2perp=110  dim K=0  ALL PASS
+l=23: dim I2= 69  dim W2perp=115  dim K=0  ALL PASS
+l=24: dim I2= 72  dim W2perp=120  dim K=0  ALL PASS
+l=25: dim I2= 79  dim W2perp=129  dim K=4  ALL PASS
+l=26: dim I2= 78  dim W2perp=130  dim K=0  ALL PASS
+l=27: dim I2= 81  dim W2perp=135  dim K=0  ALL PASS
+l=28: dim I2= 84  dim W2perp=140  dim K=0  ALL PASS
+l=29: dim I2= 87  dim W2perp=145  dim K=0  ALL PASS
+l=30: dim I2= 94  dim W2perp=154  dim K=4  ALL PASS
+PASS C   l = 1..30 (the paper's proof): W2perp = I2 + Pi with dim Pi = 2l; W2perp class-constant; K (zero at half-0 positions 0,7,9,10 and half-1 position 4) has dim 4[5|l] and dim W2perp <= 5l + dim K; on a basis of K: deg U <= 3, U(x,0) = 0, mu1 = mu2 = 0, U y^4b = V a, U bhat = V ahat, P = y(l0 + l y), (x+y)U = (l0 + l y) ahat, l0 = 0, Phi5 l = 0; z -> l injective; V + R_x psi = I2
+
+RESULT: 21 PASS, 0 FAIL
+peak RSS (MB): 11.6

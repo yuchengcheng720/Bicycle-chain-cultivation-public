@@ -1,0 +1,173 @@
+verify_step2_w3_w4_counts.py -- exact low-weight counts for the second switch (App. C.3, weights 3 and 4); l = 3..30, plus l = 1, 2
+window: G2 = 7l embedded BC(l,7) rows (C = (0,6)) + 6l Bell rows; H13 = build_HX(l,13); I2 = rowspace(G2) cap rowspace(H13); W2 = rowspace(G2) + rowspace(H13); S = span v_k(r), J_0={1,2,7,8}, J_1={1,3,4,7,9,10}, J_2={1,3,5,7,9,11}
+counts = distinct supports per Pauli type; undetectable = perp I2; harmful = notin W2 (exact, via a basis of W2^perp)
+
+PASS  K8 l=1 d_switch(1) = 1  [dim I2 = 3; harmful undetectable w1 = 2, w2 = 33; d_switch = 1]
+PASS  K8 l=2 d_switch(2) = 2  [dim I2 = 6; harmful undetectable w1 = 0, w2 = 52; d_switch = 2]
+PASS  K0 l=3 construction  [rank G2=36, rank H13=36 (12l=36); dim W2=63 = 24l-dim I2; dim W2^perp=15 = 2l+dim I2; dim S=9, S in I2=True; dim I2=9 (expected 9, table 9)]
+PASS  K1 l=3 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=60 (20l=60), harmful 0]
+PASS  K2 l=3 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [6 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=3 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 224 (pinned 224), all harmful: True; single-ring among them 72 (>= the 6 triples of K2: True); d_switch = 3]
+PASS  K7 l=3 weight-4 pinned counts  [undetectable w4 = 3846 (pinned 3846), harmful 1791 (pinned 1791); harmful <=> odd on some ring for all undetectable w <= 4: True]
+PASS  K0 l=4 construction  [rank G2=48, rank H13=48 (12l=48); dim W2=84 = 24l-dim I2; dim W2^perp=20 = 2l+dim I2; dim S=12, S in I2=True; dim I2=12 (expected 12, table 12)]
+PASS  K1 l=4 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=80 (20l=80), harmful 0]
+PASS  K2 l=4 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [8 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=4 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 232 (pinned 232), all harmful: True; single-ring among them 96 (>= the 8 triples of K2: True); d_switch = 3]
+PASS  K7 l=4 weight-4 pinned counts  [undetectable w4 = 4996 (pinned 4996), harmful 1456 (pinned 1456); harmful <=> odd on some ring for all undetectable w <= 4: True]
+PASS  K0 l=5 construction  [rank G2=60, rank H13=60 (12l=60); dim W2=101 = 24l-dim I2; dim W2^perp=29 = 2l+dim I2; dim S=15, S in I2=True; dim I2=19 (expected 19, table 19)]
+PASS  K1 l=5 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=100 (20l=100), harmful 0]
+PASS  K2 l=5 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [10 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=False, none=True (expected none)]
+PASS  K4 l=5 5 | l: no weight-3 error commutes with I2  [undetectable w3 = 0 (harmful 0); d_switch >= 4]
+PASS  K5 l=5 5 | l: harmful weight-4 = 10l, d_switch = 4  [undetectable w4 distinct = 5210 (pinned 5210), raw pairings 15630 = 3 x distinct: True; harmful distinct = 50 (10l = 50); all odd on some ring: True; shift-closed: True; orbits 10 of sizes [5]; d_switch = 4]
+REP|l=5|{(0,0,0),(0,0,7),(0,1,2),(1,0,11)}
+REP|l=5|{(0,0,0),(0,0,8),(0,1,2),(1,0,11)}
+REP|l=5|{(0,0,1),(0,1,3),(0,1,6),(1,4,10)}
+REP|l=5|{(0,0,1),(0,1,3),(0,1,9),(1,4,10)}
+REP|l=5|{(0,0,1),(0,1,3),(0,1,12),(1,4,10)}
+REP|l=5|{(0,0,1),(1,0,4),(1,0,12),(1,4,10)}
+REP|l=5|{(0,0,1),(1,0,5),(1,0,12),(1,4,10)}
+REP|l=5|{(0,0,2),(1,3,0),(1,3,9),(1,4,11)}
+REP|l=5|{(0,0,2),(1,3,3),(1,3,9),(1,4,11)}
+REP|l=5|{(0,0,2),(1,3,6),(1,3,9),(1,4,11)}
+PASS  K7 l=5 weight-4 pinned counts  [undetectable w4 = 5210 (pinned 5210), harmful 50 (pinned 50); harmful <=> odd on some ring for all undetectable w <= 4: True]
+PASS  K6 l=5 four further elements touching >= 8 rings complete S to I2  [dim I2/S = 4; elements of I2 outside S enumerated: 491520 = 2^19 - 2^15; four of them touching >= 8 rings span I2 with S: True (their ring counts [9, 10, 8, 10], weights [48, 52, 56, 64]); NOTE not every element outside S does: min rings touched 6 of 10, histogram {6: 5, 7: 120, 8: 5050, 9: 61200, 10: 425145}]
+PASS  K0 l=6 construction  [rank G2=72, rank H13=72 (12l=72); dim W2=126 = 24l-dim I2; dim W2^perp=30 = 2l+dim I2; dim S=18, S in I2=True; dim I2=18 (expected 18, table 18)]
+PASS  K1 l=6 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=120 (20l=120), harmful 0]
+PASS  K2 l=6 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [12 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=6 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 348 (pinned 348), all harmful: True; single-ring among them 144 (>= the 12 triples of K2: True); d_switch = 3]
+PASS  K7 l=6 weight-4 pinned counts  [undetectable w4 = 8688 (pinned 8688), harmful 978 (pinned 978); harmful <=> odd on some ring for all undetectable w <= 4: True]
+PASS  K0 l=7 construction  [rank G2=84, rank H13=84 (12l=84); dim W2=147 = 24l-dim I2; dim W2^perp=35 = 2l+dim I2; dim S=21, S in I2=True; dim I2=21 (expected 21, table 21)]
+PASS  K1 l=7 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=140 (20l=140), harmful 0]
+PASS  K2 l=7 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [14 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=7 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 406 (pinned 406), all harmful: True; single-ring among them 168 (>= the 14 triples of K2: True); d_switch = 3]
+PASS  K7 l=7 weight-4 pinned counts  [undetectable w4 = 11536 (pinned 11536), harmful 1141 (pinned 1141); harmful <=> odd on some ring for all undetectable w <= 4: True]
+PASS  K0 l=8 construction  [rank G2=96, rank H13=96 (12l=96); dim W2=168 = 24l-dim I2; dim W2^perp=40 = 2l+dim I2; dim S=24, S in I2=True; dim I2=24 (expected 24, table 24)]
+PASS  K1 l=8 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=160 (20l=160), harmful 0]
+PASS  K2 l=8 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [16 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=8 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 464 (pinned 464), all harmful: True; single-ring among them 192 (>= the 16 triples of K2: True); d_switch = 3]
+PASS  K7 l=8 weight-4 pinned counts  [undetectable w4 = 14784 (pinned 14784), harmful 1304 (pinned 1304); harmful <=> odd on some ring for all undetectable w <= 4: True]
+PASS  K0 l=9 construction  [rank G2=108, rank H13=108 (12l=108); dim W2=189 = 24l-dim I2; dim W2^perp=45 = 2l+dim I2; dim S=27, S in I2=True; dim I2=27 (expected 27)]
+PASS  K1 l=9 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=180 (20l=180), harmful 0]
+PASS  K2 l=9 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [18 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=9 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 522 (pinned 522), all harmful: True; single-ring among them 216 (>= the 18 triples of K2: True); d_switch = 3]
+PASS  K0 l=10 construction  [rank G2=120, rank H13=120 (12l=120); dim W2=206 = 24l-dim I2; dim W2^perp=54 = 2l+dim I2; dim S=30, S in I2=True; dim I2=34 (expected 34)]
+PASS  K1 l=10 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=200 (20l=200), harmful 0]
+PASS  K2 l=10 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [20 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=False, none=True (expected none)]
+PASS  K4 l=10 5 | l: no weight-3 error commutes with I2  [undetectable w3 = 0 (harmful 0); d_switch >= 4]
+PASS  K5 l=10 5 | l: harmful weight-4 = 10l, d_switch = 4  [undetectable w4 distinct = 20420 (pinned 20420), raw pairings 61260 = 3 x distinct: True; harmful distinct = 100 (10l = 100); all odd on some ring: True; shift-closed: True; orbits 10 of sizes [10]; d_switch = 4]
+PASS  K0 l=11 construction  [rank G2=132, rank H13=132 (12l=132); dim W2=231 = 24l-dim I2; dim W2^perp=55 = 2l+dim I2; dim S=33, S in I2=True; dim I2=33 (expected 33)]
+PASS  K1 l=11 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=220 (20l=220), harmful 0]
+PASS  K2 l=11 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [22 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=11 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 638 (pinned 638), all harmful: True; single-ring among them 264 (>= the 22 triples of K2: True); d_switch = 3]
+PASS  K0 l=12 construction  [rank G2=144, rank H13=144 (12l=144); dim W2=252 = 24l-dim I2; dim W2^perp=60 = 2l+dim I2; dim S=36, S in I2=True; dim I2=36 (expected 36)]
+PASS  K1 l=12 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=240 (20l=240), harmful 0]
+PASS  K2 l=12 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [24 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=12 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 696 (pinned 696), all harmful: True; single-ring among them 288 (>= the 24 triples of K2: True); d_switch = 3]
+PASS  K0 l=13 construction  [rank G2=156, rank H13=156 (12l=156); dim W2=273 = 24l-dim I2; dim W2^perp=65 = 2l+dim I2; dim S=39, S in I2=True; dim I2=39 (expected 39)]
+PASS  K1 l=13 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=260 (20l=260), harmful 0]
+PASS  K2 l=13 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [26 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=13 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 754 (pinned 754), all harmful: True; single-ring among them 312 (>= the 26 triples of K2: True); d_switch = 3]
+PASS  K0 l=14 construction  [rank G2=168, rank H13=168 (12l=168); dim W2=294 = 24l-dim I2; dim W2^perp=70 = 2l+dim I2; dim S=42, S in I2=True; dim I2=42 (expected 42)]
+PASS  K1 l=14 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=280 (20l=280), harmful 0]
+PASS  K2 l=14 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [28 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=14 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 812 (pinned 812), all harmful: True; single-ring among them 336 (>= the 28 triples of K2: True); d_switch = 3]
+PASS  K0 l=15 construction  [rank G2=180, rank H13=180 (12l=180); dim W2=311 = 24l-dim I2; dim W2^perp=79 = 2l+dim I2; dim S=45, S in I2=True; dim I2=49 (expected 49)]
+PASS  K1 l=15 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=300 (20l=300), harmful 0]
+PASS  K2 l=15 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [30 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=False, none=True (expected none)]
+PASS  K4 l=15 5 | l: no weight-3 error commutes with I2  [undetectable w3 = 0 (harmful 0); d_switch >= 4]
+PASS  K5 l=15 5 | l: harmful weight-4 = 10l, d_switch = 4  [undetectable w4 distinct = 45630 (pinned 45630), raw pairings 136890 = 3 x distinct: True; harmful distinct = 150 (10l = 150); all odd on some ring: True; shift-closed: True; orbits 10 of sizes [15]; d_switch = 4]
+PASS  K0 l=16 construction  [rank G2=192, rank H13=192 (12l=192); dim W2=336 = 24l-dim I2; dim W2^perp=80 = 2l+dim I2; dim S=48, S in I2=True; dim I2=48 (expected 48)]
+PASS  K1 l=16 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=320 (20l=320), harmful 0]
+PASS  K2 l=16 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [32 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=16 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 928 (pinned 928), all harmful: True; single-ring among them 384 (>= the 32 triples of K2: True); d_switch = 3]
+PASS  K0 l=17 construction  [rank G2=204, rank H13=204 (12l=204); dim W2=357 = 24l-dim I2; dim W2^perp=85 = 2l+dim I2; dim S=51, S in I2=True; dim I2=51 (expected 51)]
+PASS  K1 l=17 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=340 (20l=340), harmful 0]
+PASS  K2 l=17 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [34 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=17 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 986 (pinned 986), all harmful: True; single-ring among them 408 (>= the 34 triples of K2: True); d_switch = 3]
+PASS  K0 l=18 construction  [rank G2=216, rank H13=216 (12l=216); dim W2=378 = 24l-dim I2; dim W2^perp=90 = 2l+dim I2; dim S=54, S in I2=True; dim I2=54 (expected 54)]
+PASS  K1 l=18 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=360 (20l=360), harmful 0]
+PASS  K2 l=18 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [36 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=18 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 1044 (pinned 1044), all harmful: True; single-ring among them 432 (>= the 36 triples of K2: True); d_switch = 3]
+PASS  K0 l=19 construction  [rank G2=228, rank H13=228 (12l=228); dim W2=399 = 24l-dim I2; dim W2^perp=95 = 2l+dim I2; dim S=57, S in I2=True; dim I2=57 (expected 57)]
+PASS  K1 l=19 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=380 (20l=380), harmful 0]
+PASS  K2 l=19 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [38 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=19 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 1102 (pinned 1102), all harmful: True; single-ring among them 456 (>= the 38 triples of K2: True); d_switch = 3]
+PASS  K0 l=20 construction  [rank G2=240, rank H13=240 (12l=240); dim W2=416 = 24l-dim I2; dim W2^perp=104 = 2l+dim I2; dim S=60, S in I2=True; dim I2=64 (expected 64)]
+PASS  K1 l=20 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=400 (20l=400), harmful 0]
+PASS  K2 l=20 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [40 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=False, none=True (expected none)]
+PASS  K4 l=20 5 | l: no weight-3 error commutes with I2  [undetectable w3 = 0 (harmful 0); d_switch >= 4]
+PASS  K5 l=20 5 | l: harmful weight-4 = 10l, d_switch = 4  [undetectable w4 distinct = 80840 (pinned 80840), raw pairings 242520 = 3 x distinct: True; harmful distinct = 200 (10l = 200); all odd on some ring: True; shift-closed: True; orbits 10 of sizes [20]; d_switch = 4]
+PASS  K0 l=21 construction  [rank G2=252, rank H13=252 (12l=252); dim W2=441 = 24l-dim I2; dim W2^perp=105 = 2l+dim I2; dim S=63, S in I2=True; dim I2=63 (expected 63)]
+PASS  K1 l=21 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=420 (20l=420), harmful 0]
+PASS  K2 l=21 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [42 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=21 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 1218 (pinned 1218), all harmful: True; single-ring among them 504 (>= the 42 triples of K2: True); d_switch = 3]
+PASS  K0 l=22 construction  [rank G2=264, rank H13=264 (12l=264); dim W2=462 = 24l-dim I2; dim W2^perp=110 = 2l+dim I2; dim S=66, S in I2=True; dim I2=66 (expected 66)]
+PASS  K1 l=22 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=440 (20l=440), harmful 0]
+PASS  K2 l=22 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [44 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=22 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 1276 (pinned 1276), all harmful: True; single-ring among them 528 (>= the 44 triples of K2: True); d_switch = 3]
+PASS  K0 l=23 construction  [rank G2=276, rank H13=276 (12l=276); dim W2=483 = 24l-dim I2; dim W2^perp=115 = 2l+dim I2; dim S=69, S in I2=True; dim I2=69 (expected 69)]
+PASS  K1 l=23 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=460 (20l=460), harmful 0]
+PASS  K2 l=23 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [46 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=23 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 1334 (pinned 1334), all harmful: True; single-ring among them 552 (>= the 46 triples of K2: True); d_switch = 3]
+PASS  K0 l=24 construction  [rank G2=288, rank H13=288 (12l=288); dim W2=504 = 24l-dim I2; dim W2^perp=120 = 2l+dim I2; dim S=72, S in I2=True; dim I2=72 (expected 72)]
+PASS  K1 l=24 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=480 (20l=480), harmful 0]
+PASS  K2 l=24 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [48 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=24 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 1392 (pinned 1392), all harmful: True; single-ring among them 576 (>= the 48 triples of K2: True); d_switch = 3]
+PASS  K0 l=25 construction  [rank G2=300, rank H13=300 (12l=300); dim W2=521 = 24l-dim I2; dim W2^perp=129 = 2l+dim I2; dim S=75, S in I2=True; dim I2=79 (expected 79)]
+PASS  K1 l=25 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=500 (20l=500), harmful 0]
+PASS  K2 l=25 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [50 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=False, none=True (expected none)]
+PASS  K4 l=25 5 | l: no weight-3 error commutes with I2  [undetectable w3 = 0 (harmful 0); d_switch >= 4]
+PASS  K5 l=25 5 | l: harmful weight-4 = 10l, d_switch = 4  [undetectable w4 distinct = 126050 (pinned 126050), raw pairings 378150 = 3 x distinct: True; harmful distinct = 250 (10l = 250); all odd on some ring: True; shift-closed: True; orbits 10 of sizes [25]; d_switch = 4]
+PASS  K0 l=26 construction  [rank G2=312, rank H13=312 (12l=312); dim W2=546 = 24l-dim I2; dim W2^perp=130 = 2l+dim I2; dim S=78, S in I2=True; dim I2=78 (expected 78)]
+PASS  K1 l=26 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=520 (20l=520), harmful 0]
+PASS  K2 l=26 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [52 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=26 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 1508 (pinned 1508), all harmful: True; single-ring among them 624 (>= the 52 triples of K2: True); d_switch = 3]
+PASS  K0 l=27 construction  [rank G2=324, rank H13=324 (12l=324); dim W2=567 = 24l-dim I2; dim W2^perp=135 = 2l+dim I2; dim S=81, S in I2=True; dim I2=81 (expected 81)]
+PASS  K1 l=27 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=540 (20l=540), harmful 0]
+PASS  K2 l=27 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [54 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=27 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 1566 (pinned 1566), all harmful: True; single-ring among them 648 (>= the 54 triples of K2: True); d_switch = 3]
+PASS  K0 l=28 construction  [rank G2=336, rank H13=336 (12l=336); dim W2=588 = 24l-dim I2; dim W2^perp=140 = 2l+dim I2; dim S=84, S in I2=True; dim I2=84 (expected 84)]
+PASS  K1 l=28 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=560 (20l=560), harmful 0]
+PASS  K2 l=28 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [56 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=28 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 1624 (pinned 1624), all harmful: True; single-ring among them 672 (>= the 56 triples of K2: True); d_switch = 3]
+PASS  K0 l=29 construction  [rank G2=348, rank H13=348 (12l=348); dim W2=609 = 24l-dim I2; dim W2^perp=145 = 2l+dim I2; dim S=87, S in I2=True; dim I2=87 (expected 87)]
+PASS  K1 l=29 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=580 (20l=580), harmful 0]
+PASS  K2 l=29 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [58 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=True, none=False (expected all)]
+PASS  K3 l=29 5 nmid l: d_switch = 3  [I2 = S: True; undetectable w3 = 1682 (pinned 1682), all harmful: True; single-ring among them 696 (>= the 58 triples of K2: True); d_switch = 3]
+PASS  K0 l=30 construction  [rank G2=360, rank H13=360 (12l=360); dim W2=626 = 24l-dim I2; dim W2^perp=154 = 2l+dim I2; dim S=90, S in I2=True; dim I2=94 (expected 94)]
+PASS  K1 l=30 weights 1-2  [undetectable w1=0 (harmful 0); undetectable w2=600 (20l=600), harmful 0]
+PASS  K2 l=30 single-ring triples {1,4,6}@(0,i), {0,1,11}@(1,i)  [60 triples; zero syndrome vs S: True; odd ring weight and notin W2: True; zero syndrome vs I2: all=False, none=True (expected none)]
+PASS  K4 l=30 5 | l: no weight-3 error commutes with I2  [undetectable w3 = 0 (harmful 0); d_switch >= 4]
+PASS  K5 l=30 5 | l: harmful weight-4 = 10l, d_switch = 4  [undetectable w4 distinct = 181260 (pinned 181260), raw pairings 543780 = 3 x distinct: True; harmful distinct = 300 (10l = 300); all odd on some ring: True; shift-closed: True; orbits 10 of sizes [30]; d_switch = 4]
+
+=== summary (machine-readable) ===
+SUM|l=3|dimI2=9|w1=0|w2=60|w2_harmful=0|w3=224|w3_harmful=224|w3_single_ring=72|d_switch=3
+SUM|l=4|dimI2=12|w1=0|w2=80|w2_harmful=0|w3=232|w3_harmful=232|w3_single_ring=96|d_switch=3
+SUM|l=5|dimI2=19|w1=0|w2=100|w2_harmful=0|w3=0|w4=5210|w4_harmful=50|w4_raw=15630|d_switch=4
+SUM|l=6|dimI2=18|w1=0|w2=120|w2_harmful=0|w3=348|w3_harmful=348|w3_single_ring=144|d_switch=3
+SUM|l=7|dimI2=21|w1=0|w2=140|w2_harmful=0|w3=406|w3_harmful=406|w3_single_ring=168|d_switch=3
+SUM|l=8|dimI2=24|w1=0|w2=160|w2_harmful=0|w3=464|w3_harmful=464|w3_single_ring=192|d_switch=3
+SUM|l=9|dimI2=27|w1=0|w2=180|w2_harmful=0|w3=522|w3_harmful=522|w3_single_ring=216|d_switch=3
+SUM|l=10|dimI2=34|w1=0|w2=200|w2_harmful=0|w3=0|w4=20420|w4_harmful=100|w4_raw=61260|d_switch=4
+SUM|l=11|dimI2=33|w1=0|w2=220|w2_harmful=0|w3=638|w3_harmful=638|w3_single_ring=264|d_switch=3
+SUM|l=12|dimI2=36|w1=0|w2=240|w2_harmful=0|w3=696|w3_harmful=696|w3_single_ring=288|d_switch=3
+SUM|l=13|dimI2=39|w1=0|w2=260|w2_harmful=0|w3=754|w3_harmful=754|w3_single_ring=312|d_switch=3
+SUM|l=14|dimI2=42|w1=0|w2=280|w2_harmful=0|w3=812|w3_harmful=812|w3_single_ring=336|d_switch=3
+SUM|l=15|dimI2=49|w1=0|w2=300|w2_harmful=0|w3=0|w4=45630|w4_harmful=150|w4_raw=136890|d_switch=4
+SUM|l=16|dimI2=48|w1=0|w2=320|w2_harmful=0|w3=928|w3_harmful=928|w3_single_ring=384|d_switch=3
+SUM|l=17|dimI2=51|w1=0|w2=340|w2_harmful=0|w3=986|w3_harmful=986|w3_single_ring=408|d_switch=3
+SUM|l=18|dimI2=54|w1=0|w2=360|w2_harmful=0|w3=1044|w3_harmful=1044|w3_single_ring=432|d_switch=3
+SUM|l=19|dimI2=57|w1=0|w2=380|w2_harmful=0|w3=1102|w3_harmful=1102|w3_single_ring=456|d_switch=3
+SUM|l=20|dimI2=64|w1=0|w2=400|w2_harmful=0|w3=0|w4=80840|w4_harmful=200|w4_raw=242520|d_switch=4
+SUM|l=21|dimI2=63|w1=0|w2=420|w2_harmful=0|w3=1218|w3_harmful=1218|w3_single_ring=504|d_switch=3
+SUM|l=22|dimI2=66|w1=0|w2=440|w2_harmful=0|w3=1276|w3_harmful=1276|w3_single_ring=528|d_switch=3
+SUM|l=23|dimI2=69|w1=0|w2=460|w2_harmful=0|w3=1334|w3_harmful=1334|w3_single_ring=552|d_switch=3
+SUM|l=24|dimI2=72|w1=0|w2=480|w2_harmful=0|w3=1392|w3_harmful=1392|w3_single_ring=576|d_switch=3
+SUM|l=25|dimI2=79|w1=0|w2=500|w2_harmful=0|w3=0|w4=126050|w4_harmful=250|w4_raw=378150|d_switch=4
+SUM|l=26|dimI2=78|w1=0|w2=520|w2_harmful=0|w3=1508|w3_harmful=1508|w3_single_ring=624|d_switch=3
+SUM|l=27|dimI2=81|w1=0|w2=540|w2_harmful=0|w3=1566|w3_harmful=1566|w3_single_ring=648|d_switch=3
+SUM|l=28|dimI2=84|w1=0|w2=560|w2_harmful=0|w3=1624|w3_harmful=1624|w3_single_ring=672|d_switch=3
+SUM|l=29|dimI2=87|w1=0|w2=580|w2_harmful=0|w3=1682|w3_harmful=1682|w3_single_ring=696|d_switch=3
+SUM|l=30|dimI2=94|w1=0|w2=600|w2_harmful=0|w3=0|w4=181260|w4_harmful=300|w4_raw=543780|d_switch=4
+
+ALL CHECKS PASS

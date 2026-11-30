@@ -1,0 +1,14 @@
+verify_embedding_search: exhaustive d_switch >= 3 search over the embedding family of the C.4 Choice-of-embedding paragraph, l = 3
+
+PASS  E0 vendored bc_H(3,m,m) == verify_bb_codes.build_HX(3,m) bit for bit, m = 7, 9, 11, 13  [equal={7: True, 9: True, 11: True, 13: True}]
+PASS  E0 paper embedding s = (+1,+1), C = (0,6), Bell pairs (7,8),(9,12),(10,11) / (0,3),(1,2),(4,5) is a member of the m' = 13 family  [pairing_encoded=(((0, 1), (2, 5), (3, 4)), ((0, 3), (1, 2), (4, 5))), pairings_per_half=15]
+E0|paper_pairing=(((0, 1), (2, 5), (3, 4)), ((0, 3), (1, 2), (4, 5)))|in_family=True
+
+PASS  E1 m'=9: 36 embeddings, none with d_switch >= 3  [embeddings=36, d>=3: 0, good=[], 0s]
+E1|m'=9|embeddings=36|d_ge_3=0|good=[]|ok=True
+PASS  E2 m'=11: 396 embeddings, none with d_switch >= 3  [embeddings=396, d>=3: 0, good=[], 1s]
+E2|m'=11|embeddings=396|d_ge_3=0|good=[]|ok=True
+PASS  E3 m'=13: 11700 embeddings, exactly 1 with d_switch >= 3, and it is the paper's embedding (s = (+1,+1), C = (0,6), the paper's Bell pairing)  [embeddings=11700, d>=3: 1, good=[(9, 1, 1, 6, ((0, 1), (2, 5), (3, 4)), ((0, 3), (1, 2), (4, 5)))], 24s, unique_is_paper=True]
+E3|m'=13|embeddings=11700|d_ge_3=1|good=[(9, 1, 1, 6, ((0, 1), (2, 5), (3, 4)), ((0, 3), (1, 2), (4, 5)))]|ok=True
+
+ALL CHECKS PASS

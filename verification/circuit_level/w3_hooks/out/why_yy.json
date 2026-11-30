@@ -1,0 +1,234 @@
+{
+ "za": {
+  "check": 0,
+  "d1": [
+   1,
+   0
+  ],
+  "d2": [
+   0,
+   0
+  ],
+  "faults": {
+   "data:I anc:X": {
+    "equiv_input": null,
+    "n_det": 3,
+    "obs": []
+   },
+   "data:I anc:Y": {
+    "equiv_input": null,
+    "n_det": 20,
+    "obs": [
+     0,
+     5
+    ]
+   },
+   "data:I anc:Z": {
+    "equiv_input": null,
+    "n_det": 17,
+    "obs": [
+     0,
+     5
+    ]
+   },
+   "data:X anc:I": {
+    "equiv_input": null,
+    "n_det": 12,
+    "obs": [
+     0
+    ]
+   },
+   "data:X anc:X": {
+    "equiv_input": "d1:I d2:X",
+    "n_det": 11,
+    "obs": [
+     0
+    ]
+   },
+   "data:X anc:Y": {
+    "equiv_input": null,
+    "n_det": 28,
+    "obs": [
+     5
+    ]
+   },
+   "data:X anc:Z": {
+    "equiv_input": null,
+    "n_det": 29,
+    "obs": [
+     5
+    ]
+   },
+   "data:Y anc:I": {
+    "equiv_input": null,
+    "n_det": 20,
+    "obs": []
+   },
+   "data:Y anc:X": {
+    "equiv_input": null,
+    "n_det": 19,
+    "obs": []
+   },
+   "data:Y anc:Y": {
+    "equiv_input": "d1:Z d2:X",
+    "n_det": 22,
+    "obs": [
+     0,
+     5
+    ]
+   },
+   "data:Y anc:Z": {
+    "equiv_input": null,
+    "n_det": 23,
+    "obs": [
+     0,
+     5
+    ]
+   },
+   "data:Z anc:I": {
+    "equiv_input": null,
+    "n_det": 10,
+    "obs": [
+     0
+    ]
+   },
+   "data:Z anc:X": {
+    "equiv_input": null,
+    "n_det": 13,
+    "obs": [
+     0
+    ]
+   },
+   "data:Z anc:Y": {
+    "equiv_input": null,
+    "n_det": 16,
+    "obs": [
+     5
+    ]
+   },
+   "data:Z anc:Z": {
+    "equiv_input": "d1:Z d2:I",
+    "n_det": 13,
+    "obs": [
+     5
+    ]
+   }
+  }
+ },
+ "xa": {
+  "check": 0,
+  "d1": [
+   0,
+   11
+  ],
+  "d2": [
+   1,
+   31
+  ],
+  "faults": {
+   "data:I anc:X": {
+    "equiv_input": null,
+    "n_det": 15,
+    "obs": [
+     1,
+     9
+    ]
+   },
+   "data:I anc:Y": {
+    "equiv_input": null,
+    "n_det": 18,
+    "obs": [
+     1,
+     9
+    ]
+   },
+   "data:I anc:Z": {
+    "equiv_input": null,
+    "n_det": 3,
+    "obs": []
+   },
+   "data:X anc:I": {
+    "equiv_input": null,
+    "n_det": 14,
+    "obs": [
+     9
+    ]
+   },
+   "data:X anc:X": {
+    "equiv_input": "d1:X d2:I",
+    "n_det": 13,
+    "obs": [
+     1
+    ]
+   },
+   "data:X anc:Y": {
+    "equiv_input": null,
+    "n_det": 16,
+    "obs": [
+     1
+    ]
+   },
+   "data:X anc:Z": {
+    "equiv_input": null,
+    "n_det": 17,
+    "obs": [
+     9
+    ]
+   },
+   "data:Y anc:I": {
+    "equiv_input": null,
+    "n_det": 26,
+    "obs": []
+   },
+   "data:Y anc:X": {
+    "equiv_input": null,
+    "n_det": 25,
+    "obs": [
+     1,
+     9
+    ]
+   },
+   "data:Y anc:Y": {
+    "equiv_input": "d1:X d2:Z",
+    "n_det": 24,
+    "obs": [
+     1,
+     9
+    ]
+   },
+   "data:Y anc:Z": {
+    "equiv_input": null,
+    "n_det": 25,
+    "obs": []
+   },
+   "data:Z anc:I": {
+    "equiv_input": null,
+    "n_det": 14,
+    "obs": [
+     9
+    ]
+   },
+   "data:Z anc:X": {
+    "equiv_input": null,
+    "n_det": 29,
+    "obs": [
+     1
+    ]
+   },
+   "data:Z anc:Y": {
+    "equiv_input": null,
+    "n_det": 28,
+    "obs": [
+     1
+    ]
+   },
+   "data:Z anc:Z": {
+    "equiv_input": "d1:I d2:Z",
+    "n_det": 13,
+    "obs": [
+     9
+    ]
+   }
+  }
+ }
+}

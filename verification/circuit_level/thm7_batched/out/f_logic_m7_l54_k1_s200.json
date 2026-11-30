@@ -1,0 +1,42 @@
+{
+ "m": 7,
+ "l1": 5,
+ "l2": 4,
+ "k": 1,
+ "shots": 200,
+ "seed": 1,
+ "n": 560,
+ "n_rings": 80,
+ "bell_corr_count": 160,
+ "bell_same_before_after": true,
+ "new_checks": 560,
+ "new_random": 560,
+ "new_deterministic": 0,
+ "rank_S_per_type": 120,
+ "first_layer_detectors_per_type": {
+  "X": {
+   "combos": 200,
+   "deterministic": true,
+   "independent": 120
+  },
+  "Z": {
+   "combos": 200,
+   "deterministic": true,
+   "independent": 120
+  }
+ },
+ "all_combos_deterministic": true,
+ "new_checks_per_detector": {
+  "min": 6,
+  "median": 16.5,
+  "max": 24
+ },
+ "script": "f_logic.py",
+ "argv": [
+  "7",
+  "5",
+  "4",
+  "1",
+  "200"
+ ]
+}
