@@ -1,0 +1,24 @@
+# Publication style for the figure scripts (self-contained replacement of the private
+# style sheet used while preparing the paper; font sizes and families are also set
+# explicitly in each script, so figures regenerate with the same data either way).
+figure.dpi: 150
+savefig.dpi: 600
+axes.linewidth: 0.6
+axes.labelsize: 7.5
+axes.titlesize: 7.5
+xtick.labelsize: 7.5
+ytick.labelsize: 7.5
+xtick.major.size: 2.4
+xtick.minor.size: 1.4
+ytick.major.size: 2.4
+ytick.minor.size: 1.4
+xtick.major.pad: 2.0
+ytick.major.pad: 2.0
+lines.linewidth: 1.0
+lines.markersize: 3.0
+legend.fontsize: 7.0
+legend.frameon: False
+font.family: sans-serif
+font.sans-serif: Arial, Helvetica, DejaVu Sans
+pdf.fonttype: 42
+svg.fonttype: none
