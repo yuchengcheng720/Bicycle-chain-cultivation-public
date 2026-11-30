@@ -1,0 +1,45 @@
+{
+ "run_id": "unitary-Y-double-compact-shots10000000000-formal-seed20261024",
+ "style": "unitary",
+ "mode": "Y",
+ "p": 0.001,
+ "noise": "uniform",
+ "check": "double",
+ "schedule": "compact",
+ "partial": false,
+ "n_chunks": 100,
+ "n_chunks_done": 100,
+ "planned_shots": 10000000000,
+ "shots": 10000000000,
+ "discards": 2748187294,
+ "passed": 7251812706,
+ "keep_rate_raw": 0.7251812706,
+ "attempts_raw": 1.3789655642548801,
+ "attempts_laplace": 1.3789655642026222,
+ "logical_errors": 1022,
+ "kept_err": 1.4093028066684875e-07,
+ "kept_err_wilson95_lo": 1.325508215821309e-07,
+ "kept_err_wilson95_hi": 1.498394635450017e-07,
+ "mode_semantics": "|Y> version: after swapping S<->S_DAG inject S|+>; noiseless output Y^7=-1 means Ybar=+1 (Ybar:=iXbarZbar=-Y^7; paper, Notation, item (viii)); aligned with route-2 input Ybar=+1; tail boundary reads -Y^7=Ybar; obs = Ybar readout xor final check (Gidney double notation); kept_err = downstream P_INIT_Y (Y-version p_init)",
+ "observable_ones": [
+  1022
+ ],
+ "seconds": 3106.0339998193085,
+ "seed": 20261024,
+ "seed_derivation": "chunk_seed(seed, i) = SeedSequence(entropy=seed, spawn_key=(i,)).generate_state(1, uint64)[0]",
+ "batch_policy": {
+  "threads": "execution detail; does not affect results (single process defaults to auto; one per process in multiprocessing)",
+  "batch_size": "auto"
+ },
+ "timing": {
+  "chunk_wall_s_sum": 3106.0339998193085,
+  "cpu_s": 3105.5974913289997,
+  "cpu_s_per_shot": 3.105597491329e-07,
+  "wall_s_per_shot": 3.1060339998193087e-07
+ },
+ "circuits": {
+  "cult_noiseless.stim": "cb294acc72c9760f758e8a75edfacddd602ae1f128cd4f523923aaf616208a77",
+  "cult_noisy.stim": "b1ff73f2bf0413ac58659d652c946099f997d01c4cef81c2d4d7d67774c575c6",
+  "cult_input.clifft.txt": "b1ff73f2bf0413ac58659d652c946099f997d01c4cef81c2d4d7d67774c575c6"
+ }
+}

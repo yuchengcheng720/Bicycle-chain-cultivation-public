@@ -1,0 +1,158 @@
+{
+ "run_id": "route1_T_l3_p0.001_R3_N500000000_seed20261111",
+ "created": "2026-10-23T22:34:42+08:00",
+ "params": {
+  "route": 1,
+  "state": "T",
+  "l": 3,
+  "rounds": 3,
+  "p": 0.001,
+  "p_init": 3.356e-07,
+  "noise": "uniform",
+  "min_layer": 1,
+  "shots": 500000000,
+  "chunk": 20000,
+  "seed": 20261111,
+  "relay_backend": "fast",
+  "relay_seed": 20261111,
+  "row_cache_size": 200000,
+  "aug_iter_penalty_c": 2.4,
+  "run_dir": "route1_T_l3_p0.001_R3_N500000000_seed20261111",
+  "relay_alpha": 1.15,
+  "relay_params_status": "final: route-1 BC(3,7) production parameters (paper Table V)",
+  "relay_kwargs": {
+   "alpha": 1.15,
+   "gamma0": 0.2,
+   "gamma_dist_interval": [
+    -0.24,
+    0.54
+   ],
+   "num_sets": 500,
+   "pre_iter": 40,
+   "set_max_iter": 80,
+   "stop_nconv": 5
+  },
+  "relay_code": "BC(3,7)"
+ },
+ "workers": 88,
+ "circuit": {
+  "code": "BC(3,7)",
+  "code_full": "BC(3,7)=[[42,6]]",
+  "num_detectors": 150,
+  "num_observables": 12,
+  "num_qubits": 90,
+  "num_layers": 4,
+  "ring_pairs": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    7
+   ],
+   [
+    2,
+    8
+   ],
+   [
+    3,
+    9
+   ],
+   [
+    4,
+    10
+   ],
+   [
+    5,
+    11
+   ]
+  ],
+  "ring_labels": [
+   "beta0_i0",
+   "beta0_i1",
+   "beta0_i2",
+   "beta1_i0",
+   "beta1_i1",
+   "beta1_i2"
+  ],
+  "observables": [
+   "ring(0, 0): Xbar_ring * X_ref0 (Bell-pair X correlator); flip alone => residual Zbar",
+   "ring(0, 1): Xbar_ring * X_ref1 (Bell-pair X correlator); flip alone => residual Zbar",
+   "ring(0, 2): Xbar_ring * X_ref2 (Bell-pair X correlator); flip alone => residual Zbar",
+   "ring(1, 0): Xbar_ring * X_ref3 (Bell-pair X correlator); flip alone => residual Zbar",
+   "ring(1, 1): Xbar_ring * X_ref4 (Bell-pair X correlator); flip alone => residual Zbar",
+   "ring(1, 2): Xbar_ring * X_ref5 (Bell-pair X correlator); flip alone => residual Zbar",
+   "ring(0, 0): Zbar_ring * Z_ref0 (Bell-pair Z correlator); flip => residual Xbar/Ybar",
+   "ring(0, 1): Zbar_ring * Z_ref1 (Bell-pair Z correlator); flip => residual Xbar/Ybar",
+   "ring(0, 2): Zbar_ring * Z_ref2 (Bell-pair Z correlator); flip => residual Xbar/Ybar",
+   "ring(1, 0): Zbar_ring * Z_ref3 (Bell-pair Z correlator); flip => residual Xbar/Ybar",
+   "ring(1, 1): Zbar_ring * Z_ref4 (Bell-pair Z correlator); flip => residual Xbar/Ybar",
+   "ring(1, 2): Zbar_ring * Z_ref5 (Bell-pair Z correlator); flip => residual Xbar/Ybar"
+  ],
+  "noise_model": "switching 2026-10-18 (input wait step merged with round-1 reset)",
+  "sha256": "69332efc96a07cb0723a3a3a484e17848b1e1d2af51cbc623cf1be7e5b4baee4"
+ },
+ "code_sha256": {
+  "switching/run/run_formal.py": "dda1e7dabdfec63ed1fded66cde8cb623707d8a620950ae22704550660d7eebd",
+  "switching/run/settle.py": "54a9c8b4b40e431e11da15730d5d230e49c0d4608a75f4f664112789255a134b",
+  "switching/core/timeline.py": "21441c62f2e39fae3127eb2f181792e67405fb2a396fb77c4e56bb354be87668",
+  "switching/core/codes.py": "8397e9e9e2ed4d95f721fd69299af6b6eee6364dd96572f98f2d8a4d7555fba5",
+  "switching/core/rounds.py": "03cd97c33a6e72eee2f3ed4cbb82318cefee26c7d6a31c7538549efb9dae6bef",
+  "switching/core/detectors.py": "a05f4be95964c2ac314e8226bcf5bd86afb4f3d1a0966889d15bbcae3e08fcf6",
+  "switching/core/boundaries.py": "4978b50941f85e6de8642d9352a971c4f7bd42c6c24473d3de5b70e8f8fd5af8",
+  "bc_algebra/bc_code.py": "7d41cc92f8f5d48f018212bceb34108595c361273807fb94ebdb130193898c94",
+  "bc_algebra/gf2.py": "cf285f8dc9c47711eabc3819d02cd308c78579e9aa984908a04083b5e4904d1e",
+  "decoder_soft_output_filter/soft_output_decoder.py": "3ad7de760468797337c2ad5a476b0cb4913130a2f2be83f574200f058dae9cd0",
+  "decoder_soft_output_filter/sector_matrices.py": "0fc1cde8ce18e7fcbe6ad013bf2b15ee4ac586f5c6fcfb3ee8b618fa2a763ffd",
+  "decoder_soft_output_filter/acceptance_curve.py": "d920ded4c2addf641a316b8a47eef686629603c49e71af6056e2165a297c908b",
+  "decoder_soft_output_filter/mip_backend.py": "2705c7bbd50a35586bceb4e46497ff02413e18287c34d70823ece73bf88b4072",
+  "decoder_soft_output_filter/_vendor/relay_core.py": "531d2da640bdc91f5df27d203a6ff2520838000ae7069b133e0295be065e9057",
+  "decoder_soft_output_filter/_vendor/forced_gap.py": "654b0be8581164059c10eaaedeeb5bffd7094bd6b1e3213e7d0619a3b1496d89",
+  "decoder_soft_output_filter/_vendor/relay_fast.py": "6a72a3496912298a1d84e78cd083b453e5c6f3eadc403ba68593a63efff05016",
+  "switching/routes/route1.py": "60247ecdb77c10d19cb04f4be0a27f9f80a9ff241954753791adaf0e87e2ec50"
+ },
+ "env": {
+  "python": "3.13.9",
+  "numpy": "2.5.3",
+  "stim": "1.16.0",
+  "relay_bp": "0.1.0",
+  "relay_bp_bc": "0.2.2+bc.fast1",
+  "relay_bp_bc_so_sha256": "51a7644dd4e0721e1a2ad660b285981479ad924045125ca107dfafe3eae5ccea",
+  "ldpc": "2.4.1+bc.osdcs1",
+  "system": "Linux",
+  "machine": "x86_64",
+  "platform": "Linux-x86_64-with-glibc2.28",
+  "node": "redacted"
+ },
+ "relay_kwargs": {
+  "alpha": 1.15,
+  "gamma0": 0.2,
+  "gamma_dist_interval": [
+   -0.24,
+   0.54
+  ],
+  "num_sets": 500,
+  "pre_iter": 40,
+  "set_max_iter": 80,
+  "stop_nconv": 5
+ },
+ "relay": {
+  "backend": "fast",
+  "package": "relay_bp_bc",
+  "expected_version": "0.2.2+bc.fast1",
+  "version": "0.2.2+bc.fast1",
+  "so_sha256": "51a7644dd4e0721e1a2ad660b285981479ad924045125ca107dfafe3eae5ccea",
+  "wheel": "decoder_soft_output_filter/_vendor/wheels/relay_bp_bc-0.2.2+bc.fast1-cp313-cp313-manylinux_2_28_x86_64.whl",
+  "wheel_sha256": "0fd97fbe738d3b3b89c28cbb2b39cb2793b516a99b6aa241008edb11855d54f4",
+  "so_matches_vendored_wheel": true,
+  "run_seed": 20261111,
+  "seed_derivation": "relay_seed = --seed (identity); independent of chunk index; worker; within-batch position",
+  "row_seed": "blake2b-64(bc_cultivation/relay_bp_bc/row_seed/v1 || relay_seed u64 LE || num_detectors u32 LE || packbits(syndrome; bitorder=little)) as LE integer; each row first initializes the decoder then resets the gamma RNG with the row seed",
+  "iterations_semantics": "iterations = legacy convention (= relay_bp 0.1.0 convention) = value reported by 0.2.2 minus converged legs (returned per row by Rust); g_eff_aug / q_balanced iteration penalty uses the legacy convention",
+  "row_cache_size": 200000,
+  "sector_cache_size_per_sector": 200000,
+  "cache_note": "whole-row LRU and sector BP-OSD LRU only save time and do not change output (pinned by end-to-end gates)"
+ },
+ "semantics": "fail(any) = any of the 12 observables has a Relay prediction error; total retention = hard-postselection retention x gap acceptance; g_eff_aug = (converged & decode_ok ? gap_aug : -inf) - aug_iter_penalty_c*log1p(iterations)^0.9; raw_obs/resid = uint64 masks (bit j = observable j); ring r (XbarX_R and ZbarZ_R) bits = circuit.ring_pairs[r]"
+}

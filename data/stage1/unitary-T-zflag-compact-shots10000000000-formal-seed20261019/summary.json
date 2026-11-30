@@ -1,0 +1,44 @@
+{
+ "run_id": "unitary-T-zflag-compact-shots10000000000-formal-seed20261019",
+ "style": "unitary",
+ "mode": "T",
+ "p": 0.001,
+ "noise": "uniform",
+ "check": "zflag",
+ "schedule": "compact",
+ "partial": false,
+ "n_chunks": 100,
+ "n_chunks_done": 100,
+ "planned_shots": 10000000000,
+ "shots": 10000000000,
+ "discards": 3248898653,
+ "passed": 6751101347,
+ "keep_rate_raw": 0.6751101347,
+ "attempts_raw": 1.4812397986654013,
+ "attempts_laplace": 1.4812397985941181,
+ "logical_errors": 2266,
+ "kept_err": 3.3564893837757995e-07,
+ "kept_err_wilson95_lo": 3.221106656123844e-07,
+ "kept_err_wilson95_hi": 3.497562229294897e-07,
+ "observable_ones": [
+  2266
+ ],
+ "seconds": 8780.864164368366,
+ "seed": 20261019,
+ "seed_derivation": "chunk_seed(seed, i) = SeedSequence(entropy=seed, spawn_key=(i,)).generate_state(1, uint64)[0]",
+ "batch_policy": {
+  "threads": "execution detail; does not affect results (single process defaults to auto; one per process in multiprocessing)",
+  "batch_size": "auto"
+ },
+ "timing": {
+  "chunk_wall_s_sum": 8780.864164368366,
+  "cpu_s": 8779.046720696,
+  "cpu_s_per_shot": 8.779046720696001e-07,
+  "wall_s_per_shot": 8.780864164368366e-07
+ },
+ "circuits": {
+  "cult_noiseless.stim": "53342d1434863d94f05882aa741215873458456500873b4cf606742447a505eb",
+  "cult_noisy.stim": "590663ffc483388cf9eb7ad38a817ba02fd5d87e67ef8dae72bc5e7ba760a70b",
+  "cult_input.clifft.txt": "bfcacd683aecce9cb5da3e7dd07754e6528f0cb440eca38efc38b4ba4999c566"
+ }
+}

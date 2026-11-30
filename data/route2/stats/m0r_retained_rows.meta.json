@@ -1,0 +1,37 @@
+{
+ "total_rows": 11505,
+ "waves_with_rows": 9648,
+ "rule": "accepted & (fail_prob!=0 | any(fail_prob_rings!=0))  # bench_store.row_mask",
+ "fields": {
+  "rows_first_layer": "int32[]",
+  "rows_accepted": "bool[]",
+  "rows_decoded": "bool[]",
+  "rows_frame": "uint64[]",
+  "rows_g_eff": "float32[]",
+  "rows_gap": "float32[]",
+  "rows_g_eff_aug": "float32[]",
+  "rows_gap_aug": "float32[]",
+  "rows_q_balanced": "float32[]",
+  "rows_converged": "bool[]",
+  "rows_iterations": "int32[]",
+  "rows_decode_ok": "bool[]",
+  "rows_fail_prob": "float64[]",
+  "rows_fail_prob_rings": "float64[10]",
+  "rows_weight": "float64[]",
+  "rows_relay_cpu_s": "float32[]",
+  "rows_soft_cpu_s": "float32[]",
+  "rows_acc_dets_packed": "uint8[138]",
+  "rows_chunk": "int64[]",
+  "rows_index": "int64[]",
+  "rows_wave": "int64[]"
+ },
+ "checks": {
+  "all_accepted": true,
+  "all_weight_1": true,
+  "all_fail_prob_nonzero": true
+ },
+ "waves_min_max": [
+  4,
+  30516
+ ]
+}
