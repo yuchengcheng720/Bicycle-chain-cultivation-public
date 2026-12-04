@@ -1,15 +1,34 @@
 cff-version: 1.2.0
-message: "If you use this software or data, please cite the paper linked in README.md."
+message: "If you use this software or data, please cite the paper below."
 title: "Efficient and Addressable Magic State Cultivation on High-Rate Codes: code and data"
 type: software
 version: "1.0.0"
-date-released: "2026-11-29"
+date-released: "2026-12-04"
 license: MIT
 repository-code: "https://github.com/yuchengcheng720/Bicycle-chain-cultivation-public"
 authors:
   - family-names: "Yu"
-    given-names: "Chengcheng"
+    given-names: "Cheng-Cheng"
 identifiers:
   - type: doi
     value: "10.5281/zenodo.24504873"
     description: "Full simulation data (Zenodo)"
+preferred-citation:
+  type: article
+  title: "Efficient and Addressable Magic State Cultivation on High-Rate Codes"
+  authors:
+    - family-names: "Yu"
+      given-names: "Cheng-Cheng"
+    - family-names: "Chen"
+      given-names: "Zi-Han"
+    - family-names: "Chen"
+      given-names: "Ming-Cheng"
+    - family-names: "Zhao"
+      given-names: "Chen"
+  year: 2026
+  doi: "10.48550/arXiv.2612.05984"
+  url: "https://arxiv.org/abs/2612.05984"
+  identifiers:
+    - type: other
+      value: "arXiv:2612.05984"
+      description: "arXiv identifier"

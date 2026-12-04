@@ -2,7 +2,7 @@
 
 Code, data summaries and machine checks for reproducing the results of the paper
 *Efficient and Addressable Magic State Cultivation on High-Rate Codes*
-([arXiv:<ARXIV ID>](https://arxiv.org/abs/<ARXIV ID>)).
+([arXiv:2612.05984](https://arxiv.org/abs/2612.05984)).
 
 ## Overview
 
@@ -259,6 +259,19 @@ python data/route2/verify_curated.py     # 24 anchors, needs numpy only
 
 ## Citation
 
-If you use this code or data, please cite the paper (arXiv link above). The Zenodo
-record can be cited as DOI [10.5281/zenodo.24504873](https://doi.org/10.5281/zenodo.24504873);
+If you use this code or data, please cite the paper ([arXiv:2612.05984](https://arxiv.org/abs/2612.05984)):
+
+```bibtex
+@misc{yu2026efficientaddressablemagicstate,
+  title={Efficient and Addressable Magic State Cultivation on High-Rate Codes},
+  author={Cheng-Cheng Yu and Zi-Han Chen and Ming-Cheng Chen and Chen Zhao},
+  year={2026},
+  eprint={2612.05984},
+  archivePrefix={arXiv},
+  primaryClass={quant-ph},
+  url={https://arxiv.org/abs/2612.05984},
+}
+```
+
+The Zenodo record can be cited as DOI [10.5281/zenodo.24504873](https://doi.org/10.5281/zenodo.24504873);
 `CITATION.cff` describes this repository.
